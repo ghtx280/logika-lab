@@ -48,6 +48,21 @@
 		return null;
 	});
 
+	function errorText(error: unknown, fallback: string): string {
+		if (error instanceof Error) return error.message || fallback;
+		if (typeof error === 'string') return error || fallback;
+		if (error && typeof error === 'object' && 'message' in error) {
+			const message = (error as { message?: unknown }).message;
+			if (typeof message === 'string' && message) return message;
+		}
+		try {
+			const text = JSON.stringify(error);
+			return text && text !== '{}' ? text : fallback;
+		} catch {
+			return fallback;
+		}
+	}
+
 	function htmlToText(html: string): string {
 		return html
 			.replace(/<br\s*\/?>/gi, '\n')
@@ -114,7 +129,7 @@
 		try {
 			await sendNativeStdin(line);
 		} catch (error) {
-			if (!destroyed) stderr += (error instanceof Error ? error.message : String(error)) + '\n';
+			if (!destroyed) stderr += errorText(error, 'Помилка stdin') + '\n';
 		}
 		nativeStdinEl?.focus();
 	}
@@ -132,7 +147,7 @@
 			}
 		} catch (error) {
 			if (!destroyed) {
-				stderr = error instanceof Error ? error.message : 'Помилка запуску';
+				stderr = errorText(error, 'Помилка запуску');
 				stdout = '';
 			}
 		} finally {
@@ -182,7 +197,7 @@
 			}
 		} catch (error) {
 			messageKind = 'bad';
-			message = error instanceof Error ? error.message : 'Помилка перевірки';
+			message = errorText(error, 'Помилка перевірки');
 		} finally {
 			checking = false;
 			statusText = '';
