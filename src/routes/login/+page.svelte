@@ -146,6 +146,17 @@
 			<p class="native-label">{nativeLabel}</p>
 		{/if}
 		<p class="footnote">Пароль не зберігається — він іде лише для входу в Logika.</p>
+		{#if mounted && !nativeLabel}
+			<div class="download-row">
+				<a
+					class="download-link"
+					href="https://github.com/ghtx280/logika-lab/releases/latest/download/LogikaLab-linux-x64"
+					rel="noopener noreferrer"
+				>Завантажити застосунок для Linux</a
+				>
+				<span class="download-note">Версія для Windows — скоро</span>
+			</div>
+		{/if}
 	</section>
 </main>
 
@@ -402,6 +413,37 @@
 		to {
 			transform: rotate(360deg);
 		}
+	}
+
+	.download-row {
+		display: grid;
+		gap: 8px;
+		margin-top: 18px;
+		padding-top: 16px;
+		border-top: 1px solid var(--line);
+		text-align: center;
+	}
+
+	.download-link {
+		display: inline-flex;
+		justify-content: center;
+		padding: 10px 14px;
+		border: 1px solid var(--line-strong);
+		border-radius: 10px;
+		background: var(--surface-2);
+		color: var(--text);
+		font-weight: 600;
+		font-size: 0.88rem;
+		text-decoration: none;
+	}
+
+	.download-link:hover {
+		border-color: var(--brand);
+	}
+
+	.download-note {
+		color: var(--muted);
+		font-size: 0.78rem;
 	}
 
 	.native-label {
