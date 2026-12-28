@@ -148,13 +148,21 @@
 		<p class="footnote">Пароль не зберігається — він іде лише для входу в Logika.</p>
 		{#if mounted && !nativeLabel}
 			<div class="download-row">
-				<a
-					class="download-link"
-					href="https://github.com/ghtx280/logika-lab/releases/latest/download/LogikaLab-linux-x64"
-					rel="noopener noreferrer"
-				>Завантажити застосунок для Linux</a
-				>
-				<span class="download-note">Версія для Windows — скоро</span>
+				<div class="download-links">
+					<a
+						class="download-link"
+						href="https://github.com/ghtx280/logika-lab/releases/latest/download/LogikaLab-linux-x64"
+						rel="noopener noreferrer"
+					>Завантажити для Linux</a
+					>
+					<a
+						class="download-link"
+						href="https://github.com/ghtx280/logika-lab/releases/latest/download/LogikaLab-win-x64.exe"
+						rel="noopener noreferrer"
+					>Завантажити для Windows</a
+					>
+				</div>
+				<span class="download-note">Один файл — Python, Tkinter і pygame всередині</span>
 			</div>
 		{/if}
 	</section>
@@ -424,7 +432,14 @@
 		text-align: center;
 	}
 
-	.download-link {
+	.download-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	justify-content: center;
+}
+
+.download-link {
 		display: inline-flex;
 		justify-content: center;
 		padding: 10px 14px;

@@ -44,3 +44,9 @@
 - [x] Кнопка завантаження Linux-застосунку на сторінці входу.
 - [ ] Windows-збірка (`scripts/release-win.ps1`) — завтра на Windows-машині.
 - [ ] Повна синхронізація картинок/матеріалів із платформи (завантаження нових файлів уроків).
+
+## Оновлення 2026-12-28 (кроскомпіляція Windows з Linux)
+- [x] Windows `.exe` кроскомпільовано на Fedora: `cargo-xwin` + LLVM (`clang-cl`/`lld-link`/`llvm-rc`) + `x86_64-pc-windows-msvc`, вшитий `runtime-win32-x64.zip`. Додано `scripts/setup-cross-win-linux.sh`, `scripts/release.sh [all|linux-x64|win-x64]`, іконку `src-tauri/icons/icon.ico`.
+- [x] Windows Python-рантайм перевірено під Wine: `import tkinter, pygame` — OK.
+- [x] Кнопка завантаження для Windows на сторінці входу.
+- [ ] Перевірка Windows `.exe` на справжній Windows 10/11 (вхід, pygame/turtle, WebView2).

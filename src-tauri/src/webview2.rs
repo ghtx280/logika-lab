@@ -75,7 +75,7 @@ pub fn ensure_webview2() -> bool {
     let response = ureq::get(WEBVIEW2_BOOTSTRAPPER_URL)
         .timeout(Duration::from_secs(90))
         .call();
-    let mut response = match response {
+    let response = match response {
         Ok(r) => r,
         Err(error) => {
             let msg = format!("Не вдалося завантажити WebView2 bootstrapper: {error}");
