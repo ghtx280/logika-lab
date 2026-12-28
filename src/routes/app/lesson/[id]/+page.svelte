@@ -11,6 +11,7 @@
 		type TaskStatus
 	} from '#lib/progress';
 	import TaskPlayer from '#lib/components/TaskPlayer.svelte';
+	import { getLessonContext, recordTaskCompletionForUser } from '#lib/game/store';
 	import type { LessonDetail, ParsedTask, StoredTaskState } from '#lib/types';
 
 	const lessonId = $derived(Number(page.params.id));
@@ -26,6 +27,8 @@
 	let stateRequestId = 0;
 	let saveStatus = $state<'idle' | 'saving' | 'saved' | 'error'>('idle');
 	let saveTimer: ReturnType<typeof setTimeout> | null = null;
+	let gameNotice = $state<{ title: string; text: string; link?: boolean } | null>(null);
+	let gameNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 	let pendingSave: { taskId: number; answer: unknown } | null = null;
 	let lastAnswer: Record<string, unknown> | null = null;
 	let taskBox = $state<HTMLDivElement | null>(null);
@@ -71,7 +74,7 @@
 	onMount(async () => {
 		const current = await ensureSession();
 		if (!current) {
-			goto('/login', { replaceState: true });
+			goto('/login', { replace: true });
 			return;
 		}
 		window.addEventListener('pagehide', handlePageHide);
@@ -81,6 +84,7 @@
 	onDestroy(() => {
 		if (typeof window !== 'undefined') window.removeEventListener('pagehide', handlePageHide);
 		if (saveTimer) clearTimeout(saveTimer);
+		if (gameNoticeTimer) clearTimeout(gameNoticeTimer);
 		void flushPendingSave(true);
 	});
 
@@ -229,9 +233,63 @@
 		}
 	}
 
+	async function reportGameProgress(
+		taskId: number,
+		mechanicType: string | null | undefined,
+		status: 'done' | 'review'
+	) {
+		const cur = session.current;
+		const courseId = currentCourseId();
+		if (!cur || !courseId) return;
+		try {
+			const ctx = await getLessonContext(cur.user.id, courseId, lessonId);
+			if (!ctx) return;
+			const result = await recordTaskCompletionForUser(cur.user.id, {
+				lessonId,
+				moduleId: ctx.moduleId,
+				moduleIndex: ctx.moduleIndex,
+				lessonIndex: ctx.lessonIndex,
+				moduleLessonCount: ctx.moduleLessonCount,
+				taskId,
+				mechanicType: mechanicType ?? null,
+				status
+			});
+			let title = '';
+			let text = '';
+			if (result.earnedPart) {
+				title = 'Нова деталь комп’ютера!';
+				text = result.earnedPart.partName;
+			}
+			if (result.moduleBuilt) {
+				title = 'Модуль зібрано!';
+				text = 'Усі деталі на місці — ПК у кімнаті готовий до ввімкнення.';
+			}
+			if (result.newAchievements.length) {
+				const ach = result.newAchievements.map((a) => `${a.icon} ${a.title}`).join(' · ');
+				if (!title) title = 'Нова ачівка!';
+				text = text ? `${text} · ${ach}` : ach;
+			}
+			if (!title && result.taskAdded && result.warmupCount === 5) {
+				title = 'Денна розминка виконана!';
+				text = 'Полив рослинки відкрито — зазирни в кімнату.';
+			}
+			if (title) {
+				gameNotice = { title, text, link: true };
+				if (gameNoticeTimer) clearTimeout(gameNoticeTimer);
+				gameNoticeTimer = setTimeout(() => {
+					gameNotice = null;
+					gameNoticeTimer = null;
+				}, 9000);
+			}
+		} catch {
+			/* нагороди не повинні ламати навчання */
+		}
+	}
+
 	async function handleDone(status: 'done' | 'review') {
 		if (!selectedItem) return;
 		const taskId = selectedItem.task.id;
+		const mechanicType = selectedItem.task.mechanicType;
 		const cur = session.current;
 		const courseId = currentCourseId();
 		if (!cur || !courseId) return;
@@ -246,6 +304,7 @@
 		pendingSave = null;
 		progress = { ...progress, [String(taskId)]: status };
 		saveLocalTaskStatus(cur.user.id, courseId, taskId, status);
+		void reportGameProgress(taskId, mechanicType, status);
 		saveStatus = 'saving';
 		try {
 			const res = await apiFetch<{ ok: boolean; state: StoredTaskState }>(
@@ -302,7 +361,7 @@
 			<span class="brand-mark">G</span>
 			<span>Logika Lab</span>
 		</a>
-		<a class="btn back-btn" href="/app">← До курсу</a>
+		<a class="btn back-btn" href="/app">← До кімнати</a>
 	</header>
 
 	{#if loading}
@@ -341,6 +400,26 @@
 				</div>
 			</div>
 		</header>
+		{#if gameNotice}
+			<div class="game-notice card" role="status">
+				<div class="notice-copy">
+					<strong>{gameNotice.title}</strong>
+					<span>{gameNotice.text}</span>
+				</div>
+				<div class="notice-actions">
+					{#if gameNotice.link}<a class="btn btn-primary notice-room" href="/app">До кімнати</a>{/if}
+					<button
+						type="button"
+						class="btn"
+						onclick={() => {
+							gameNotice = null;
+							if (gameNoticeTimer) clearTimeout(gameNoticeTimer);
+						}}
+					>Ок</button>
+				</div>
+			</div>
+		{/if}
+
 		<div class="lesson-layout">
 			<aside class="sidebar card" aria-label="Завдання уроку">
 				<p class="side-title">Завдання</p>
@@ -516,6 +595,44 @@
 	.count-big span {
 		color: var(--muted);
 		font-size: 1rem;
+	}
+
+	.game-notice {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 14px;
+		flex-wrap: wrap;
+		margin-bottom: 16px;
+		padding: 13px 16px;
+		border-color: rgba(112, 165, 235, 0.35);
+		background: var(--cyan-soft);
+	}
+
+	.notice-copy {
+		display: grid;
+		gap: 2px;
+	}
+
+	.notice-copy strong {
+		font-size: 0.92rem;
+	}
+
+	.notice-copy span {
+		color: var(--muted);
+		font-size: 0.83rem;
+	}
+
+	.notice-actions {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+	}
+
+	.notice-room {
+		text-decoration: none;
+		font-size: 0.82rem;
+		padding: 8px 12px;
 	}
 
 	.lesson-layout {

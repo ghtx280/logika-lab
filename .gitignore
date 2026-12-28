@@ -18,3 +18,5 @@ __pycache__
 src-tauri/resources/runtime-*.zip
 .env*
 /dist/
+
+references/room/

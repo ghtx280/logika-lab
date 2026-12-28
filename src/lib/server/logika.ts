@@ -691,6 +691,41 @@ export async function parseTask(raw: Record<string, unknown>): Promise<ParsedTas
 	return out;
 }
 
+export type GroupScheduleLesson = { lessonId: number; start: string };
+
+const groupScheduleCache = new Map<number, { at: number; data: GroupScheduleLesson[] }>();
+
+export async function fetchGroupSchedule(groupId: number): Promise<GroupScheduleLesson[]> {
+	const cached = groupScheduleCache.get(groupId);
+	if (cached && Date.now() - cached.at < CACHE_MS) return cached.data;
+	const raw = (await serviceGet('/schedule', {
+		page: 0,
+		size: 300,
+		status: 'ACTIVE,RECRUITING',
+		isStartDayNow: 'false',
+		active: 'true',
+		deleted: 'false'
+	})) as unknown;
+	const items: unknown[] = Array.isArray(raw)
+		? raw
+		: raw && typeof raw === 'object' && Array.isArray((raw as Record<string, unknown>).content)
+			? ((raw as Record<string, unknown>).content as unknown[])
+			: [];
+	const data: GroupScheduleLesson[] = [];
+	for (const item of items) {
+		const row = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+		const group = (row.group && typeof row.group === 'object' ? row.group : {}) as Record<string, unknown>;
+		if (Number(group.key) !== groupId) continue;
+		const lesson = (row.lesson && typeof row.lesson === 'object' ? row.lesson : {}) as Record<string, unknown>;
+		const lessonId = Number(lesson.key);
+		const start = typeof row.start === 'string' ? row.start : '';
+		if (Number.isFinite(lessonId) && start) data.push({ lessonId, start });
+	}
+	data.sort((a, b) => a.start.localeCompare(b.start));
+	if (data.length) groupScheduleCache.set(groupId, { at: Date.now(), data });
+	return data;
+}
+
 export async function fetchCourse(courseId: number): Promise<CourseSummary> {
 	const cached = courseCache.get(courseId);
 	if (cached && Date.now() - cached.at < CACHE_MS) return cached.data;

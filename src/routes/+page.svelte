@@ -5,7 +5,7 @@
 
 	onMount(async () => {
 		const current = await ensureSession();
-		goto(current ? '/app' : '/login', { replaceState: true });
+		goto(current ? '/app' : '/login', { replace: true });
 	});
 </script>
 
