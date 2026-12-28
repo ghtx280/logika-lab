@@ -82,9 +82,9 @@
 
 	.card-inner {
 		padding: 15px 17px;
-		border: 1px solid #263149;
+		border: 1px solid var(--line);
 		border-radius: 13px;
-		background: rgba(9, 13, 24, 0.45);
+		background: var(--surface);
 	}
 
 	.essay-media {
@@ -96,15 +96,15 @@
 		max-width: 100%;
 		height: auto;
 		border-radius: 12px;
-		border: 1px solid #263149;
+		border: 1px solid var(--line);
 	}
 
 	.essay-input {
 		width: 100%;
 		padding: 14px 16px;
-		border: 1px solid #2a3653;
+		border: 1px solid var(--surface-2);
 		border-radius: 14px;
-		background: #080b13;
+		background: var(--bg);
 		color: var(--text);
 		font-size: 0.96rem;
 		line-height: 1.5;
@@ -114,7 +114,7 @@
 
 	.essay-input:focus {
 		border-color: var(--brand);
-		box-shadow: 0 0 0 3px rgba(139, 124, 246, 0.15);
+		box-shadow: 0 0 0 3px var(--accent-soft);
 	}
 
 	.actions {
@@ -130,6 +130,6 @@
 	}
 
 	.message.ok {
-		color: #9ee6ff;
+		color: var(--text);
 	}
 </style>

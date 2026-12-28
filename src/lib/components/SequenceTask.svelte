@@ -245,21 +245,21 @@
 		align-items: center;
 		gap: 11px;
 		padding: 11px 13px;
-		border: 1px solid #263149;
+		border: 1px solid var(--line);
 		border-radius: 13px;
-		background: rgba(9, 13, 24, 0.45);
+		background: var(--surface);
 	}
 
 	.seq-row.right-pair,
 	.sort-card.right-pair {
 		border-color: var(--good);
-		background: rgba(87, 227, 154, 0.09);
+		background: var(--good-soft);
 	}
 
 	.seq-row.wrong-pair,
 	.sort-card.wrong-pair {
 		border-color: var(--bad);
-		background: rgba(255, 107, 125, 0.08);
+		background: var(--bad-soft);
 	}
 
 	.num {
@@ -269,8 +269,8 @@
 		width: 25px;
 		height: 25px;
 		border-radius: 8px;
-		background: rgba(139, 124, 246, 0.16);
-		color: #c4baff;
+		background: var(--accent-soft);
+		color: var(--text);
 		font-size: 0.75rem;
 		font-weight: 800;
 	}
@@ -301,13 +301,13 @@
 		height: 32px;
 		border: 1px solid var(--line);
 		border-radius: 9px;
-		background: rgba(20, 27, 43, 0.9);
+		background: var(--surface);
 		font-weight: 800;
 	}
 
 	.arrows button:hover:not(:disabled) {
 		border-color: var(--brand);
-		background: rgba(139, 124, 246, 0.15);
+		background: var(--accent-soft);
 	}
 
 	.arrows button:disabled {
@@ -336,16 +336,16 @@
 		padding: 6px 11px;
 		border: 1px solid #2d3b5b;
 		border-radius: 999px;
-		background: rgba(20, 27, 43, 0.7);
-		color: #aeb8d4;
+		background: var(--surface);
+		color: var(--muted);
 		font-size: 0.78rem;
 		font-weight: 700;
 	}
 
 	.col-buttons button.active {
-		border-color: rgba(139, 124, 246, 0.75);
-		background: rgba(139, 124, 246, 0.18);
-		color: #e3ddff;
+		border-color: var(--accent-border);
+		background: var(--accent-soft);
+		color: var(--text);
 	}
 
 	.actions {
@@ -356,7 +356,7 @@
 	}
 
 	.message {
-		color: #ffb3bd;
+		color: var(--bad);
 		font-weight: 600;
 		font-size: 0.92rem;
 	}

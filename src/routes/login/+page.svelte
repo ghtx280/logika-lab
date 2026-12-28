@@ -99,7 +99,7 @@
 			<label class="field">
 				<span>Логін</span>
 				<input
-					type="text"
+					type="text" aria-label="Логін"
 					autocomplete="username"
 					placeholder="Наприклад, ymetrytsanyuk"
 					bind:value={login}
@@ -109,7 +109,7 @@
 			<label class="field">
 				<span>Пароль</span>
 				<input
-					type="password"
+					type="password" aria-label="Пароль"
 					autocomplete="current-password"
 					placeholder="••••••••"
 					bind:value={password}
@@ -144,35 +144,11 @@
 		display: grid;
 		place-items: center;
 		padding: 28px 18px;
-		background:
-			radial-gradient(circle at 50% 110%, rgba(89, 216, 255, 0.12), transparent 42%),
-			linear-gradient(160deg, #090c14, #101728 60%, #0b0f19);
+		background: var(--bg);
 	}
 
 	.aurora {
-		position: absolute;
-		width: 48vw;
-		height: 48vw;
-		min-width: 320px;
-		min-height: 320px;
-		border-radius: 50%;
-		filter: blur(70px);
-		opacity: 0.35;
-		pointer-events: none;
-		animation: floatAurora 12s ease-in-out infinite alternate;
-	}
-
-	.aurora-a {
-		top: -18%;
-		left: -12%;
-		background: #6c56ff;
-	}
-
-	.aurora-b {
-		right: -14%;
-		bottom: -22%;
-		background: #1fa9dc;
-		animation-delay: -5s;
+		display: none;
 	}
 
 	@keyframes floatAurora {
@@ -182,24 +158,16 @@
 	}
 
 	.grid-glow {
-		position: absolute;
-		inset: 0;
-		opacity: 0.16;
-		background-image:
-			linear-gradient(rgba(139, 124, 246, 0.22) 1px, transparent 1px),
-			linear-gradient(90deg, rgba(139, 124, 246, 0.22) 1px, transparent 1px);
-		background-size: 54px 54px;
-		mask-image: radial-gradient(circle at 50% 50%, black, transparent 72%);
-		pointer-events: none;
+		display: none;
 	}
 
 	.floater {
 		position: absolute;
-		color: rgba(178, 184, 255, 0.38);
+		color: var(--muted);
 		user-select: none;
 		pointer-events: none;
 		animation: drift 9s ease-in-out infinite alternate;
-		text-shadow: 0 0 18px rgba(139, 124, 246, 0.25);
+		
 	}
 
 	@keyframes drift {
@@ -216,12 +184,12 @@
 		z-index: 1;
 		width: min(480px, 100%);
 		padding: clamp(26px, 5vw, 42px);
-		border: 1px solid rgba(136, 149, 194, 0.24);
-		border-radius: 28px;
-		background: rgba(16, 22, 37, 0.78);
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		background: var(--surface);
 		box-shadow:
 			0 30px 80px rgba(0, 0, 0, 0.45),
-			inset 0 1px 0 rgba(255, 255, 255, 0.05);
+			inset 0 1px 0 var(--line);
 		backdrop-filter: blur(18px);
 		animation: cardIn 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.1) both;
 	}
@@ -269,16 +237,16 @@
 		width: 42px;
 		height: 42px;
 		border-radius: 14px;
-		background: linear-gradient(135deg, #9b8dff, #4fb8ff);
+		background: linear-gradient(135deg, var(--brand), var(--brand-2));
 		font-weight: 900;
 		font-size: 1.25rem;
-		box-shadow: 0 8px 24px rgba(139, 124, 246, 0.45);
+		box-shadow: none;
 	}
 
 	.brand {
 		font-weight: 800;
 		letter-spacing: 0.04em;
-		color: #cfd5ef;
+		color: var(--text);
 	}
 
 	h1 {
@@ -306,16 +274,16 @@
 		font-weight: 700;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
-		color: #aeb8d4;
+		color: var(--muted);
 	}
 
 	.field input {
-		height: 58px;
+		height: 48px;
 		width: 100%;
 		padding: 0 18px;
-		border: 1.5px solid rgba(143, 158, 203, 0.25);
-		border-radius: 16px;
-		background: rgba(9, 13, 24, 0.62);
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		background: var(--surface);
 		color: var(--text);
 		font-size: 1.04rem;
 		font-weight: 500;
@@ -330,27 +298,26 @@
 	}
 
 	.field input::placeholder {
-		color: #56617d;
+		color: var(--muted);
 	}
 
 	.field input:hover:not(:disabled) {
-		border-color: rgba(139, 124, 246, 0.45);
+		border-color: var(--accent-border);
 	}
 
 	.field input:focus {
 		border-color: var(--brand);
-		background: rgba(12, 17, 31, 0.9);
-		box-shadow: 0 0 0 4px rgba(139, 124, 246, 0.16);
-		transform: translateY(-1px);
+		background: var(--surface);
+		box-shadow: none;
 	}
 
 	.error {
 		margin: -4px 0 0;
 		padding: 11px 14px;
-		border: 1px solid rgba(255, 107, 125, 0.35);
-		border-radius: 12px;
-		background: rgba(255, 107, 125, 0.12);
-		color: #ffb3bd;
+		border: 1px solid var(--bad);
+		border-radius: 10px;
+		background: var(--surface-2);
+		color: var(--bad);
 		font-size: 0.9rem;
 	}
 
@@ -364,13 +331,13 @@
 		height: 60px;
 		margin-top: 6px;
 		border: 0;
-		border-radius: 16px;
-		background: linear-gradient(135deg, #8b7cf6, #5a8dff 55%, #4fc7ff);
-		color: #fff;
+		border-radius: 10px;
+		background: linear-gradient(135deg, var(--brand), #5a8dff 55%, #4fc7ff);
+		color: var(--accent-text);
 		font-size: 1.05rem;
 		font-weight: 800;
 		letter-spacing: 0.01em;
-		box-shadow: 0 14px 34px rgba(100, 120, 255, 0.35);
+		box-shadow: none;
 		transition:
 			transform 0.18s cubic-bezier(0.2, 0.9, 0.25, 1.4),
 			box-shadow 0.18s ease,
@@ -378,9 +345,7 @@
 	}
 
 	.submit:hover:not(:disabled) {
-		transform: translateY(-2px) scale(1.015);
-		box-shadow: 0 20px 40px rgba(100, 120, 255, 0.48);
-		filter: saturate(1.12) brightness(1.06);
+		filter: brightness(1.1);
 	}
 
 	.submit:active:not(:disabled) {
@@ -393,11 +358,7 @@
 	}
 
 	.sheen {
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.32) 50%, transparent 70%);
-		transform: translateX(-120%);
-		animation: sheen 3.4s ease-in-out infinite;
+		display: none;
 	}
 
 	@keyframes sheen {
@@ -416,10 +377,10 @@
 	}
 
 	.spinner {
-		width: 19px;
-		height: 19px;
-		border: 3px solid rgba(255, 255, 255, 0.35);
-		border-top-color: white;
+		width: 18px;
+		height: 18px;
+		border: 2px solid var(--line-strong);
+		border-top-color: var(--accent-text);
 		border-radius: 50%;
 		animation: spin 0.7s linear infinite;
 	}
@@ -433,7 +394,7 @@
 	.footnote {
 		margin: 18px 0 0;
 		text-align: center;
-		color: #67728e;
+		color: var(--muted);
 		font-size: 0.8rem;
 		line-height: 1.45;
 	}

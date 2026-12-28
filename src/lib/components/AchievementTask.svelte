@@ -60,9 +60,9 @@
 	.slides iframe {
 		width: 100%;
 		height: 420px;
-		border: 1px solid #263149;
+		border: 1px solid var(--line);
 		border-radius: 14px;
-		background: #fff;
+		background: var(--accent-text);
 	}
 
 	.muted {

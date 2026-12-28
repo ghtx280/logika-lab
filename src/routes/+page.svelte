@@ -32,8 +32,8 @@
 		width: 54px;
 		height: 54px;
 		border-radius: 50%;
-		background: radial-gradient(circle at 35% 30%, #c8beff, var(--brand) 55%, #3a2f8a);
-		box-shadow: 0 0 40px rgba(139, 124, 246, 0.55);
+		background: radial-gradient(circle at 35% 30%, var(--text), var(--brand) 55%, var(--surface-2));
+		box-shadow: none;
 		animation: pulse 1.2s ease-in-out infinite alternate;
 	}
 

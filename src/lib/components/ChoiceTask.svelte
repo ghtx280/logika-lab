@@ -139,7 +139,7 @@
 
 	.q-text {
 		margin: 0;
-		color: #cbd3ea;
+		color: var(--text);
 	}
 
 	.answers {
@@ -153,9 +153,9 @@
 		gap: 12px;
 		width: 100%;
 		padding: 14px 16px;
-		border: 1px solid #263149;
+		border: 1px solid var(--line);
 		border-radius: 14px;
-		background: rgba(9, 13, 24, 0.45);
+		background: var(--surface);
 		text-align: left;
 		line-height: 1.4;
 		transition:
@@ -167,40 +167,40 @@
 
 	.answer:hover {
 		transform: translateX(3px);
-		border-color: rgba(139, 124, 246, 0.45);
-		background: rgba(24, 33, 55, 0.9);
+		border-color: var(--accent-border);
+		background: var(--surface);
 	}
 
 	.answer.selected {
-		border-color: rgba(139, 124, 246, 0.7);
-		background: rgba(139, 124, 246, 0.14);
-		box-shadow: 0 0 0 1px rgba(139, 124, 246, 0.2);
+		border-color: var(--accent-border);
+		background: var(--accent-soft);
+		box-shadow: 0 0 0 1px var(--accent-soft);
 	}
 
 	.answer.correct {
-		border-color: rgba(87, 227, 154, 0.7);
-		background: rgba(87, 227, 154, 0.12);
+		border-color: var(--good-soft);
+		background: var(--good-soft);
 	}
 
 	.answer.wrong {
-		border-color: rgba(255, 107, 125, 0.7);
-		background: rgba(255, 107, 125, 0.12);
+		border-color: var(--bad);
+		background: var(--bad-soft);
 	}
 
 	.answer.missed {
 		border-style: dashed;
-		border-color: rgba(87, 227, 154, 0.55);
+		border-color: var(--good-soft);
 	}
 
 	.marker {
 		flex: none;
-		color: #8d98b3;
+		color: var(--muted);
 		font-size: 1rem;
 		line-height: 1.35;
 	}
 
 	.answer.selected .marker {
-		color: #c8beff;
+		color: var(--text);
 	}
 
 	.answer-text {
@@ -216,7 +216,7 @@
 	}
 
 	.message {
-		color: #ffb3bd;
+		color: var(--bad);
 		font-size: 0.92rem;
 		font-weight: 600;
 	}

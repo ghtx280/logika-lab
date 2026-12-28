@@ -112,9 +112,9 @@
 
 	.gap-editor {
 		padding: 16px 18px;
-		border: 1px solid #263149;
+		border: 1px solid var(--line);
 		border-radius: 14px;
-		background: #0a0e18;
+		background: var(--bg-2);
 		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 		font-size: 0.94rem;
 		line-height: 1.8;
@@ -139,8 +139,8 @@
 		padding: 0 9px;
 		border: 1.5px solid #3a4767;
 		border-radius: 8px;
-		background: #121a2c;
-		color: #ffe082;
+		background: var(--bg-2);
+		color: var(--warn);
 		font: inherit;
 		font-size: 0.92rem;
 		outline: none;
@@ -152,17 +152,17 @@
 
 	.gap-editor :global(.gap-input:focus) {
 		border-color: var(--brand);
-		box-shadow: 0 0 0 3px rgba(139, 124, 246, 0.2);
+		box-shadow: 0 0 0 3px var(--accent-soft);
 	}
 
 	.gap-editor :global(.gap-input.wrong) {
-		border-color: #ff6b7d;
-		background: rgba(255, 107, 125, 0.12);
+		border-color: var(--bad);
+		background: var(--bad-soft);
 	}
 
 	.gap-editor :global(.gap-input.right) {
-		border-color: #57e39a;
-		background: rgba(87, 227, 154, 0.1);
+		border-color: var(--good);
+		background: var(--good-soft);
 	}
 
 	.actions {
@@ -173,7 +173,7 @@
 	}
 
 	.message {
-		color: #ffb3bd;
+		color: var(--bad);
 		font-weight: 600;
 		font-size: 0.92rem;
 	}

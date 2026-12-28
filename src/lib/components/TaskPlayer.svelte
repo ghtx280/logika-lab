@@ -70,7 +70,7 @@
 		<details class="subtasks" open={task.subTaskList.length <= 3}>
 			<summary>
 				Підзавдання
-				<span class="count">{task.subTaskList.length}</span>
+				<span class="count" style="font-variant-numeric: tabular-nums">{task.subTaskList.length}</span>
 			</summary>
 			<div class="subtask-list">
 				{#each task.subTaskList as st, i (st.id || i)}
@@ -133,7 +133,7 @@
 
 	.task-type {
 		margin: 0 0 7px;
-		color: #a99cf7;
+		color: var(--text);
 		font-size: 0.76rem;
 		font-weight: 800;
 		letter-spacing: 0.1em;
@@ -157,39 +157,39 @@
 		flex: none;
 		padding: 6px 11px;
 		border-radius: 999px;
-		background: rgba(139, 124, 246, 0.14);
-		color: #cfc7ff;
+		background: var(--accent-soft);
+		color: var(--text);
 		font-size: 0.78rem;
 		font-weight: 700;
 		white-space: nowrap;
 	}
 
 	.status.done {
-		background: rgba(87, 227, 154, 0.13);
-		color: #95f0c1;
+		background: var(--good-soft);
+		color: var(--good);
 	}
 
 	.status.review {
-		background: rgba(255, 189, 89, 0.13);
-		color: #ffd48f;
+		background: var(--surface-2); border: 1px solid var(--warn);
+		color: var(--warn);
 	}
 
 	.status.failed {
-		background: rgba(255, 107, 125, 0.13);
-		color: #ffadba;
+		background: var(--bad-soft);
+		color: var(--bad);
 	}
 
 	.description {
 		padding: 16px 18px;
-		border: 1px solid #263149;
+		border: 1px solid var(--line);
 		border-radius: 15px;
-		background: rgba(9, 13, 24, 0.35);
+		background: var(--surface);
 	}
 
 	.subtasks {
-		border: 1px solid #263149;
+		border: 1px solid var(--line);
 		border-radius: 15px;
-		background: rgba(9, 13, 24, 0.35);
+		background: var(--surface);
 		overflow: hidden;
 	}
 
@@ -206,9 +206,10 @@
 	.count {
 		padding: 2px 7px;
 		border-radius: 999px;
-		background: rgba(139, 124, 246, 0.16);
-		color: #c9c0ff;
+		background: var(--accent-soft);
+		color: var(--text);
 		font-size: 0.74rem;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.subtask-list {
@@ -221,7 +222,7 @@
 		padding: 12px 14px;
 		border: 1px solid #202b42;
 		border-radius: 12px;
-		background: rgba(14, 20, 34, 0.68);
+		background: var(--bg-2);
 	}
 
 	.subtask-head {
@@ -235,8 +236,8 @@
 	.bonus {
 		padding: 2px 7px;
 		border-radius: 999px;
-		background: rgba(255, 189, 89, 0.14);
-		color: #ffd58e;
+		background: var(--surface-2); border: 1px solid var(--warn);
+		color: var(--warn);
 		font-size: 0.68rem;
 		font-weight: 800;
 		text-transform: uppercase;
@@ -258,13 +259,13 @@
 		flex-wrap: wrap;
 		gap: 12px;
 		padding: 14px 16px;
-		border: 1px solid rgba(87, 227, 154, 0.22);
+		border: 1px solid var(--good-soft);
 		border-radius: 14px;
-		background: rgba(87, 227, 154, 0.07);
+		background: var(--good-soft);
 	}
 
 	.next-note {
-		color: #9becc5;
+		color: var(--good);
 		font-size: 0.9rem;
 		font-weight: 600;
 	}

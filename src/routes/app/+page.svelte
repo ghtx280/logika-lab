@@ -142,7 +142,7 @@
 			</p>
 		</div>
 		<div class="stat">
-			<span class="stat-value">{loadingProgress ? '…' : doneCount}</span>
+			<span class="stat-value" style="font-variant-numeric: tabular-nums">{loadingProgress ? '…' : doneCount}</span>
 			<span class="stat-label">завдань виконано</span>
 		</div>
 	</section>
@@ -223,8 +223,8 @@
 		padding: 10px 15px;
 		border: 1px solid var(--line);
 		border-radius: 999px;
-		background: rgba(20, 27, 43, 0.7);
-		color: #bfc8e2;
+		background: var(--surface);
+		color: var(--text);
 		font-size: 0.88rem;
 		font-weight: 600;
 		transition:
@@ -235,20 +235,20 @@
 
 	.group-chip:hover {
 		transform: translateY(-1px);
-		border-color: #3d4b70;
+		border-color: var(--line-strong);
 	}
 
 	.group-chip.active {
-		border-color: rgba(139, 124, 246, 0.55);
-		background: rgba(139, 124, 246, 0.16);
-		color: #e4e0ff;
+		border-color: var(--accent-border);
+		background: var(--accent-soft);
+		color: var(--text);
 	}
 
 	.group-dot {
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
-		background: #4d5b7c;
+		background: var(--interactive);
 	}
 
 	.group-chip.active .group-dot {
@@ -264,14 +264,14 @@
 		padding: 28px 30px;
 		margin-bottom: 22px;
 		background:
-			radial-gradient(circle at 90% 10%, rgba(89, 216, 255, 0.13), transparent 38%),
-			radial-gradient(circle at 10% 100%, rgba(139, 124, 246, 0.18), transparent 42%),
+			radial-gradient(circle at 90% 10%, var(--cyan-soft), transparent 38%),
+			radial-gradient(circle at 10% 100%, var(--accent-soft), transparent 42%),
 			var(--surface);
 	}
 
 	.eyebrow {
 		margin: 0 0 8px;
-		color: #a99cf7;
+		color: var(--text);
 		font-size: 0.78rem;
 		font-weight: 800;
 		letter-spacing: 0.12em;
@@ -295,16 +295,17 @@
 		gap: 2px;
 		padding: 14px 18px;
 		border-radius: 18px;
-		background: rgba(8, 12, 23, 0.42);
-		border: 1px solid rgba(139, 124, 246, 0.22);
+		background: var(--surface);
+		border: 1px solid var(--accent-soft);
 		white-space: nowrap;
 	}
 
 	.stat-value {
+		font-variant-numeric: tabular-nums;
 		font-size: 2rem;
 		font-weight: 900;
 		line-height: 1;
-		background: linear-gradient(135deg, #fff, #a9b8ff);
+		background: linear-gradient(135deg, var(--accent-text), var(--text));
 		-webkit-background-clip: text;
 		background-clip: text;
 		color: transparent;
@@ -327,7 +328,7 @@
 	.error {
 		flex-direction: column;
 		align-items: flex-start;
-		color: #ffb3bd;
+		color: var(--bad);
 	}
 
 	.error p {
@@ -337,7 +338,7 @@
 	.loader {
 		width: 20px;
 		height: 20px;
-		border: 3px solid rgba(139, 124, 246, 0.25);
+		border: 3px solid var(--accent-soft);
 		border-top-color: var(--brand);
 		border-radius: 50%;
 		animation: spin 0.8s linear infinite;
@@ -378,7 +379,7 @@
 	.module-num {
 		display: block;
 		margin-bottom: 5px;
-		color: #8f9ab7;
+		color: var(--muted);
 		font-size: 0.75rem;
 		font-weight: 800;
 		letter-spacing: 0.12em;
@@ -404,7 +405,7 @@
 		padding: 13px 16px;
 		border: 1px solid transparent;
 		border-radius: 14px;
-		background: rgba(9, 13, 24, 0.4);
+		background: var(--surface);
 		text-align: left;
 		transition:
 			transform 0.16s ease,
@@ -414,8 +415,8 @@
 
 	.lesson:hover {
 		transform: translateX(4px);
-		background: rgba(26, 35, 55, 0.95);
-		border-color: rgba(139, 124, 246, 0.35);
+		background: var(--surface);
+		border-color: var(--accent-border);
 	}
 
 	.lesson-index {
@@ -425,8 +426,8 @@
 		width: 34px;
 		height: 34px;
 		border-radius: 10px;
-		background: rgba(139, 124, 246, 0.13);
-		color: #b9afff;
+		background: var(--accent-soft);
+		color: var(--text);
 		font-size: 0.82rem;
 		font-weight: 700;
 	}
@@ -440,14 +441,14 @@
 	.tiny-pill {
 		padding: 3px 8px;
 		border-radius: 999px;
-		background: rgba(89, 216, 255, 0.12);
-		color: #9de8ff;
+		background: var(--cyan-soft);
+		color: var(--text);
 		font-size: 0.7rem;
 		font-weight: 800;
 	}
 
 	.lesson-arrow {
-		color: #5e6a88;
+		color: var(--muted);
 		transition:
 			transform 0.16s ease,
 			color 0.16s ease;
@@ -455,7 +456,7 @@
 
 	.lesson:hover .lesson-arrow {
 		transform: translateX(3px);
-		color: #c3b9ff;
+		color: var(--text);
 	}
 
 	@media (max-width: 640px) {

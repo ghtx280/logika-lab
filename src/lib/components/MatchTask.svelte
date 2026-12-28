@@ -232,7 +232,7 @@
 		font-size: 0.78rem;
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
-		color: #8995b2;
+		color: var(--muted);
 	}
 
 	.item {
@@ -241,9 +241,9 @@
 		gap: 10px;
 		min-height: 58px;
 		padding: 11px 13px;
-		border: 1px solid #263149;
+		border: 1px solid var(--line);
 		border-radius: 13px;
-		background: rgba(9, 13, 24, 0.45);
+		background: var(--surface);
 		text-align: left;
 		transition:
 			transform 0.14s ease,
@@ -254,8 +254,8 @@
 
 	.item:hover:not(:disabled) {
 		transform: translateY(-1px);
-		border-color: rgba(139, 124, 246, 0.5);
-		background: rgba(24, 33, 55, 0.9);
+		border-color: var(--accent-border);
+		background: var(--surface);
 	}
 
 	.item:disabled {
@@ -265,27 +265,27 @@
 
 	.item.active {
 		border-color: var(--brand);
-		background: rgba(139, 124, 246, 0.16);
-		box-shadow: 0 0 0 2px rgba(139, 124, 246, 0.2);
+		background: var(--accent-soft);
+		box-shadow: 0 0 0 2px var(--accent-soft);
 	}
 
 	.item.linked:not(.right) {
-		border-color: rgba(89, 216, 255, 0.45);
+		border-color: var(--cyan-soft);
 	}
 
 	.item.filled {
-		border-color: rgba(89, 216, 255, 0.45);
-		background: rgba(89, 216, 255, 0.08);
+		border-color: var(--cyan-soft);
+		background: var(--cyan-soft);
 	}
 
 	.item.right-pair {
 		border-color: var(--good) !important;
-		background: rgba(87, 227, 154, 0.12) !important;
+		background: var(--good-soft) !important;
 	}
 
 	.item.wrong-pair {
 		border-color: var(--bad) !important;
-		background: rgba(255, 107, 125, 0.1) !important;
+		background: var(--bad-soft) !important;
 	}
 
 	.badge {
@@ -295,15 +295,15 @@
 		width: 25px;
 		height: 25px;
 		border-radius: 8px;
-		background: rgba(139, 124, 246, 0.16);
-		color: #c4baff;
+		background: var(--accent-soft);
+		color: var(--text);
 		font-size: 0.75rem;
 		font-weight: 800;
 	}
 
 	.badge.alt {
-		background: rgba(89, 216, 255, 0.12);
-		color: #9ee6ff;
+		background: var(--cyan-soft);
+		color: var(--text);
 	}
 
 	.item img {
@@ -311,7 +311,7 @@
 		max-height: 52px;
 		border-radius: 7px;
 		object-fit: contain;
-		background: #0a0e18;
+		background: var(--bg-2);
 	}
 
 	.item-text {
@@ -327,15 +327,15 @@
 		flex: none;
 		padding: 3px 7px;
 		border-radius: 7px;
-		background: rgba(139, 124, 246, 0.16);
-		color: #cfc6ff;
+		background: var(--accent-soft);
+		color: var(--text);
 		font-size: 0.72rem;
 		font-weight: 800;
 	}
 
 	.assigned {
-		background: rgba(89, 216, 255, 0.14);
-		color: #a9edff;
+		background: var(--cyan-soft);
+		color: var(--text);
 	}
 
 	.actions {
@@ -351,7 +351,7 @@
 	}
 
 	.message {
-		color: #ffb3bd;
+		color: var(--bad);
 		font-weight: 600;
 		font-size: 0.92rem;
 	}

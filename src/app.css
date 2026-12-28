@@ -1,18 +1,28 @@
-:root {
+:root,
+.dark {
 	color-scheme: dark;
-	--bg: #0b0e15;
-	--bg-2: #101522;
-	--surface: #141b2b;
-	--surface-2: #1a2337;
-	--line: #263149;
-	--text: #eef2ff;
-	--muted: #8d98b3;
-	--brand: #8b7cf6;
-	--brand-2: #59d8ff;
-	--good: #57e39a;
-	--warn: #ffbd59;
-	--bad: #ff6b7d;
-	--radius: 18px;
+	--bg: #08090a;
+	--bg-2: #0f1011;
+	--surface: #0f1011;
+	--surface-2: #161719;
+	--interactive: #1c1e22;
+	--line: rgba(255, 255, 255, 0.09);
+	--line-strong: rgba(255, 255, 255, 0.16);
+	--text: #f7f8f8;
+	--muted: #9297a1;
+	--brand: #5e6ad2;
+	--brand-2: #70a5eb;
+	--good: #4cb782;
+	--warn: #d7a642;
+	--bad: #eb5757;
+	--accent-text: #ffffff;
+	--focus: #5e6ad2;
+	--accent-soft: rgba(94, 106, 210, 0.16);
+	--accent-border: rgba(94, 106, 210, 0.42);
+	--good-soft: rgba(76, 183, 130, 0.14);
+	--bad-soft: rgba(235, 87, 87, 0.14);
+	--cyan-soft: rgba(112, 165, 235, 0.14);
+	--radius: 12px;
 }
 
 * {
@@ -25,7 +35,7 @@ body {
 	min-height: 100%;
 	background: var(--bg);
 	color: var(--text);
-	font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+	font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 	-webkit-font-smoothing: antialiased;
 }
 
@@ -49,8 +59,14 @@ a {
 	color: inherit;
 }
 
+:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
 ::selection {
-	background: rgba(139, 124, 246, 0.4);
+	background: var(--brand);
+	color: var(--accent-text);
 }
 
 .page {
@@ -72,9 +88,9 @@ a {
 	align-items: center;
 	gap: 10px;
 	text-decoration: none;
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: -0.02em;
-	font-size: 1.08rem;
+	font-size: 1.05rem;
 }
 
 .brand-mark {
@@ -82,34 +98,32 @@ a {
 	place-items: center;
 	width: 34px;
 	height: 34px;
-	border-radius: 11px;
-	background: linear-gradient(135deg, var(--brand), #5c8dff);
-	color: white;
-	font-weight: 900;
-	box-shadow: 0 6px 22px rgba(139, 124, 246, 0.35);
+	border-radius: 10px;
+	background: var(--brand);
+	color: var(--accent-text);
+	font-weight: 700;
 }
 
 .btn {
-	border: 0;
-	border-radius: 14px;
-	padding: 13px 20px;
-	font-weight: 700;
-	background: var(--surface-2);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: 11px 18px;
+	font-weight: 600;
+	background: var(--interactive);
 	color: var(--text);
 	transition:
-		transform 0.16s ease,
 		background 0.16s ease,
-		box-shadow 0.16s ease,
+		border-color 0.16s ease,
 		opacity 0.16s ease;
 }
 
 .btn:hover:not(:disabled) {
-	transform: translateY(-1px);
-	background: #232f49;
+	background: var(--surface-2);
+	border-color: var(--line-strong);
 }
 
 .btn:active:not(:disabled) {
-	transform: scale(0.97);
+	opacity: 0.88;
 }
 
 .btn:disabled {
@@ -118,20 +132,21 @@ a {
 }
 
 .btn-primary {
-	background: linear-gradient(135deg, var(--brand), #5f8dff);
-	color: #fff;
-	box-shadow: 0 10px 26px rgba(139, 124, 246, 0.28);
+	border-color: transparent;
+	background: var(--brand);
+	color: var(--accent-text);
 }
 
 .btn-primary:hover:not(:disabled) {
-	background: linear-gradient(135deg, #9b8dff, #73a0ff);
-	box-shadow: 0 14px 30px rgba(139, 124, 246, 0.4);
+	background: var(--brand);
+	border-color: transparent;
+	filter: brightness(1.1);
 }
 
 .card {
 	border: 1px solid var(--line);
 	border-radius: var(--radius);
-	background: linear-gradient(180deg, rgba(26, 35, 55, 0.85), rgba(20, 27, 43, 0.92));
+	background: var(--surface);
 }
 
 .muted {
@@ -143,11 +158,12 @@ a {
 	align-items: center;
 	gap: 6px;
 	padding: 5px 10px;
+	border: 1px solid var(--line);
 	border-radius: 999px;
-	background: rgba(139, 124, 246, 0.14);
-	color: #c2b9ff;
+	background: var(--surface-2);
+	color: var(--text);
 	font-size: 0.78rem;
-	font-weight: 700;
+	font-weight: 600;
 }
 
 .code-font {

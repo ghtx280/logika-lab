@@ -13,7 +13,7 @@
 
 <svelte:head>
 	<title>Logika Lab</title>
-	<meta name="theme-color" content="#0b0e15" />
+	<meta name="theme-color" content="var(--bg)" />
 </svelte:head>
 
 {@render children()}

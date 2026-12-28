@@ -436,7 +436,7 @@
 	.state.error {
 		flex-direction: column;
 		align-items: flex-start;
-		color: #ffb3bd;
+		color: var(--bad);
 	}
 
 	.state.error p {
@@ -452,7 +452,7 @@
 	.loader {
 		width: 20px;
 		height: 20px;
-		border: 3px solid rgba(139, 124, 246, 0.25);
+		border: 3px solid var(--accent-soft);
 		border-top-color: var(--brand);
 		border-radius: 50%;
 		animation: spin 0.8s linear infinite;
@@ -474,7 +474,7 @@
 
 	.eyebrow {
 		margin: 0 0 6px;
-		color: #a99cf7;
+		color: var(--text);
 		font-size: 0.76rem;
 		font-weight: 800;
 		letter-spacing: 0.12em;
@@ -502,11 +502,11 @@
 	}
 
 	.save-indicator.saved {
-		color: #8eeabb;
+		color: var(--good);
 	}
 
 	.save-indicator.error {
-		color: #ff9ba8;
+		color: var(--bad);
 	}
 
 	.lesson-progress {
@@ -519,11 +519,11 @@
 	.count-big {
 		font-size: 1.7rem;
 		font-weight: 900;
-		color: #c7bdff;
+		color: var(--text);
 	}
 
 	.count-big span {
-		color: #6e7b99;
+		color: var(--muted);
 		font-size: 1rem;
 	}
 
@@ -540,7 +540,7 @@
 	}
 
 	.materials a {
-		color: #9cbcff;
+		color: var(--text);
 		text-decoration: none;
 	}
 
@@ -565,7 +565,7 @@
 
 	.side-title {
 		margin: 0 8px 12px;
-		color: #8f9bb8;
+		color: var(--muted);
 		font-size: 0.74rem;
 		font-weight: 800;
 		letter-spacing: 0.12em;
@@ -582,7 +582,7 @@
 
 	.unit-name {
 		margin: 0 8px 7px;
-		color: #b5bfda;
+		color: var(--muted);
 		font-size: 0.82rem;
 		font-weight: 700;
 	}
@@ -602,7 +602,7 @@
 		border-radius: 10px;
 		background: transparent;
 		text-align: left;
-		color: #aeb8d4;
+		color: var(--muted);
 		font-size: 0.84rem;
 		line-height: 1.3;
 		transition:
@@ -612,18 +612,18 @@
 	}
 
 	.task-item:hover {
-		background: rgba(139, 124, 246, 0.09);
-		color: #e8ebff;
+		background: var(--accent-soft);
+		color: var(--text);
 	}
 
 	.task-item.active {
-		border-color: rgba(139, 124, 246, 0.35);
-		background: rgba(139, 124, 246, 0.15);
-		color: #fff;
+		border-color: var(--accent-border);
+		background: var(--accent-soft);
+		color: var(--accent-text);
 	}
 
 	.task-item.done .task-label {
-		color: #9cbfae;
+		color: var(--muted);
 	}
 
 	.task-status {
@@ -633,15 +633,15 @@
 		width: 22px;
 		height: 22px;
 		border-radius: 7px;
-		background: rgba(139, 124, 246, 0.13);
-		color: #bcb3ff;
+		background: var(--accent-soft);
+		color: var(--text);
 		font-size: 0.72rem;
 		font-weight: 800;
 	}
 
 	.task-item.done .task-status {
-		background: rgba(87, 227, 154, 0.14);
-		color: #8eeabb;
+		background: var(--good-soft);
+		color: var(--good);
 	}
 
 	.task-label {

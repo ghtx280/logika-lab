@@ -8,7 +8,7 @@
 
 <style>
 	.rich {
-		color: #cbd3ea;
+		color: var(--text);
 		line-height: 1.6;
 		font-size: 0.98rem;
 		overflow-wrap: anywhere;
@@ -25,7 +25,7 @@
 	.rich :global(h2),
 	.rich :global(h3) {
 		margin: 0.9em 0 0.45em;
-		color: #eef2ff;
+		color: var(--text);
 		font-size: 1.05rem;
 	}
 
@@ -33,7 +33,7 @@
 		margin: 0.7em 0;
 		padding: 12px 14px;
 		border-radius: 12px;
-		background: #0a0e18;
+		background: var(--bg-2);
 		border: 1px solid #24304a;
 		overflow-x: auto;
 		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -45,8 +45,8 @@
 	.rich :global(code) {
 		padding: 1px 5px;
 		border-radius: 5px;
-		background: rgba(139, 124, 246, 0.14);
-		color: #d9d2ff;
+		background: var(--accent-soft);
+		color: var(--text);
 		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 		font-size: 0.9em;
 	}
@@ -60,12 +60,12 @@
 		max-width: 100%;
 		height: auto;
 		border-radius: 12px;
-		border: 1px solid #263149;
+		border: 1px solid var(--line);
 		margin: 8px 0;
 	}
 
 	.rich :global(a) {
-		color: #8fbcff;
+		color: var(--text);
 		text-decoration: underline;
 		text-underline-offset: 2px;
 	}
@@ -81,6 +81,6 @@
 	}
 
 	.rich :global(strong) {
-		color: #fff;
+		color: var(--accent-text);
 	}
 </style>
