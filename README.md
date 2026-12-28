@@ -3,6 +3,12 @@
 Навчальний ігровий клієнт платформи Logika: SvelteKit-сайт (Vercel + Turso) + Tauri v2-застосунок
 для нативного запуску Python (портable CPython 3.12 з Tkinter і pygame всередині).
 
+## Продакшн
+
+- Сайт: https://logika-lab-d3249d.vercel.app
+- Релізи (один файл): https://github.com/ghtx280/logika-lab/releases
+- Linux-завантаження: https://github.com/ghtx280/logika-lab/releases/latest/download/LogikaLab-linux-x64
+
 ## Архітектура
 
 - **Сайт** (`src/`): вхід через Logika, курси → модулі → уроки → завдання, збереження відповідей/чернеток,
@@ -63,7 +69,7 @@ $env:LOGIKA_LAB_URL="https://<vercel-домен>"
 cargo build --release --manifest-path src-tauri/Cargo.toml
 ```
 
-Результат — `src-tauri/target/release/logika-lab.exe` (один portable .exe з вшитим Python).
+На Windows: `powershell -ExecutionPolicy Bypass -File scripts/release-win.ps1` — збирає `dist\releases\LogikaLab-<timestamp>-win-x64.exe` (один portable .exe з вшитим Python).
 Для збірки потрібні Rust MSVC та WebView2 (є на Windows 10/11).
 
 ## Обмеження MVP
