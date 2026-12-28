@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 TARGET="${1:-linux-x64}"
 STAMP="$(date +%y%m%d%H%M)"
 VERSION="0.0.$STAMP"
-APP_URL="${LOGIKA_LAB_URL:-http://127.0.0.1:5180}"
+APP_URL="${LOGIKA_LAB_URL:-https://logika-lab-d3249d.vercel.app}"
 echo "[release] version=$VERSION target=$TARGET url=$APP_URL"
 
 node -e '

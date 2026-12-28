@@ -7,7 +7,7 @@
 
 - **Сайт** (`src/`): вхід через Logika, курси → модулі → уроки → завдання, збереження відповідей/чернеток,
   прогрес. Деплоїться на Vercel; дані — Turso (libSQL). Локально без Turso працює SQLite.
-- **Застосунок** (`src-tauri/`): Tauri v2, максимізоване вікно відкриває сайт (у релізі — Vercel-домен,
+- **Застосунок** (`src-tauri/`): Tauri v2, максимізоване вікно відкриває сайт (у релізі — https://logika-lab-d3249d.vercel.app,
   у dev — `LOGIKA_LAB_URL`). Через Tauri IPC інжектить у сторінку `window.__LOGIKA_NATIVE__`.
 - **Python-раннер** (Rust): команди `python_start`, `python_poll`, `python_stdin`, `python_stop`.
   Запускає `python` із портативного рантайму в `~/LogikaLab/runtime/current` (Windows:

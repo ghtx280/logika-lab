@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { apiFetch } from '#lib/api';
 	import { ensureSession, saveSession } from '#lib/session.svelte';
+	import { getNativeBridge, hasNativeBridge } from '#lib/client/nativePython';
 	import type { SessionData } from '#lib/types';
 
 	let login = $state('');
@@ -11,6 +12,7 @@
 	let error = $state('');
 	let shake = $state(false);
 	let mounted = $state(false);
+	let nativeLabel = $state('');
 
 	const floaters = [
 		{ text: 'print("hi")', left: '7%', top: '14%', delay: '0s', size: '1.05rem' },
@@ -25,6 +27,14 @@
 
 	onMount(async () => {
 		mounted = true;
+		if (hasNativeBridge()) {
+			try {
+				const info = await getNativeBridge()!.info();
+				nativeLabel = 'Застосунок Logika Lab · ' + (info.platform === 'windows' ? 'Windows' : 'Linux');
+			} catch {
+				nativeLabel = 'Застосунок Logika Lab';
+			}
+		}
 		const current = await ensureSession();
 		if (current) goto('/app', { replaceState: true });
 	});
@@ -132,6 +142,9 @@
 			</button>
 		</form>
 
+		{#if nativeLabel}
+			<p class="native-label">{nativeLabel}</p>
+		{/if}
 		<p class="footnote">Пароль не зберігається — він іде лише для входу в Logika.</p>
 	</section>
 </main>
@@ -389,6 +402,14 @@
 		to {
 			transform: rotate(360deg);
 		}
+	}
+
+	.native-label {
+		margin: 14px 0 0;
+		text-align: center;
+		color: var(--muted);
+		font-size: 0.8rem;
+		font-weight: 600;
 	}
 
 	.footnote {
