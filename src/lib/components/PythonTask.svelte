@@ -1,0 +1,491 @@
+<script lang="ts">
+	import { onDestroy, onMount } from 'svelte';
+	import { hasNativeBridge, runNativePython, sendNativeStdin, stopNativePython } from '#lib/client/nativePython';
+	import type { ParsedTask } from '#lib/types';
+
+	let {
+		task,
+		initial = null,
+		onPersist = undefined,
+		onDone
+	}: {
+		task: ParsedTask;
+		initial?: Record<string, unknown> | null;
+		onPersist?: (answer: Record<string, unknown>) => void;
+		onDone: (status: 'done' | 'review') => void;
+	} = $props();
+
+	// svelte-ignore state_referenced_locally
+	let code = $state(
+		typeof initial?.code === 'string' ? initial.code : (task.result?.codeTemplate ?? '')
+	);
+	let stdout = $state('');
+	let stderr = $state('');
+	let running = $state(false);
+	let checking = $state(false);
+	let message = $state('');
+	let messageKind = $state<'ok' | 'bad' | 'neutral'>('neutral');
+	let editor = $state<HTMLTextAreaElement | null>(null);
+	let statusText = $state('');
+	let destroyed = false;
+	let nativeAvailable = $state(false);
+	let nativeStdin = $state('');
+	let nativeStdinEl = $state<HTMLInputElement | null>(null);
+
+	const usesGraphics = $derived(/\b(?:pygame|turtle)\b/.test(code));
+	const busy = $derived(running || checking);
+
+	const resultType = $derived(task.result?.resultType ?? '');
+	const resultCheck = $derived(task.result?.resultCheck ?? '');
+	const expected = $derived.by(() => {
+		for (const st of task.subTaskList ?? []) {
+			const title = (st.title ?? '').toLowerCase();
+			const text = (st.descriptionHtml ?? st.description ?? '').toLowerCase();
+			if (title.includes('очікуван') || text.includes('очікуваний результат')) {
+				return htmlToText(st.descriptionHtml ?? st.description ?? '').trim();
+			}
+		}
+		return null;
+	});
+
+	function htmlToText(html: string): string {
+		return html
+			.replace(/<br\s*\/?>/gi, '\n')
+			.replace(/<\/(p|div|pre|li)>/gi, '\n')
+			.replace(/<[^>]+>/g, '')
+			.replace(/&nbsp;/g, ' ')
+			.replace(/&lt;/g, '<')
+			.replace(/&gt;/g, '>')
+			.replace(/&quot;/g, '"')
+			.replace(/&#x27;|&#39;/g, "'")
+			.replace(/&amp;/g, '&')
+			.replace(/\r\n/g, '\n');
+	}
+
+	function normalizeOutput(value: string): string {
+		return value.replace(/\r\n/g, '\n').replace(/\u00a0/g, ' ').replace(/[ \t]+$/gm, '').trim();
+	}
+
+	async function execute(timeoutMs?: number): Promise<{ stdout: string; stderr: string; stopped: boolean }> {
+		stdout = '';
+		stderr = '';
+		statusText = '';
+		if (!nativeAvailable) {
+			throw new Error('Python запускається лише в застосунку Logika Lab');
+		}
+		const result = await runNativePython({
+			code,
+			taskId: task.id,
+			timeoutMs: timeoutMs ?? null,
+			onStdout: (chunk) => {
+				if (!destroyed) stdout += chunk;
+			},
+			onStderr: (chunk) => {
+				if (!destroyed) stderr += chunk;
+			}
+		});
+		return { stdout: result.stdout, stderr: result.stderr, stopped: result.stopped };
+	}
+
+	function handleStop() {
+		stopNativePython();
+		if (!busy) {
+			messageKind = 'neutral';
+			message = 'Виконання зупинено.';
+			return;
+		}
+		statusText = 'Зупиняємо…';
+	}
+
+	onMount(() => {
+		nativeAvailable = hasNativeBridge();
+	});
+
+	onDestroy(() => {
+		destroyed = true;
+		stopNativePython();
+	});
+
+	async function submitStdin(event: SubmitEvent) {
+		event.preventDefault();
+		const line = nativeStdin;
+		nativeStdin = '';
+		if (!destroyed) stdout += line + '\n';
+		try {
+			await sendNativeStdin(line);
+		} catch (error) {
+			if (!destroyed) stderr += (error instanceof Error ? error.message : String(error)) + '\n';
+		}
+		nativeStdinEl?.focus();
+	}
+
+	async function runCode() {
+		if (busy) return;
+		running = true;
+		message = '';
+		onPersist?.({ code });
+		try {
+			const result = await execute();
+			if (result.stopped) {
+				messageKind = 'neutral';
+				message = 'Виконання зупинено.';
+			}
+		} catch (error) {
+			if (!destroyed) {
+				stderr = error instanceof Error ? error.message : 'Помилка запуску';
+				stdout = '';
+			}
+		} finally {
+			running = false;
+			statusText = '';
+		}
+	}
+
+	async function check() {
+		if (busy) return;
+		checking = true;
+		message = '';
+		onPersist?.({ code });
+		try {
+			if (resultCheck === 'auto') {
+				const result = await execute(15000);
+				if (result.stopped) {
+					messageKind = 'neutral';
+					message = 'Виконання зупинено.';
+					return;
+				}
+				stdout = result.stdout;
+				stderr = result.stderr;
+				if (result.stderr.trim() && result.stdout.trim() === '') {
+					messageKind = 'bad';
+					message = 'Код завершився з помилкою — подивись у консоль.';
+					return;
+				}
+				if (expected !== null) {
+					if (normalizeOutput(result.stdout) === normalizeOutput(expected)) {
+						messageKind = 'ok';
+						message = 'Правильно! Результат збігається з очікуваним.';
+						onDone('done');
+					} else {
+						messageKind = 'bad';
+						message = 'Результат не збігається з очікуваним. Спробуй ще раз.';
+					}
+				} else {
+					messageKind = 'neutral';
+					message = 'Очікуваний результат не знайдено — завдання позначено як «на перевірці».';
+					onDone('review');
+				}
+			} else {
+				messageKind = 'neutral';
+				message = 'Завдання з ручною перевіркою — збережено локально як «на перевірці».';
+				onDone('review');
+			}
+		} catch (error) {
+			messageKind = 'bad';
+			message = error instanceof Error ? error.message : 'Помилка перевірки';
+		} finally {
+			checking = false;
+			statusText = '';
+		}
+	}
+
+	function onCodeInput(event: Event) {
+		code = (event.currentTarget as HTMLTextAreaElement).value;
+		onPersist?.({ code });
+	}
+
+	function onKeydown(event: KeyboardEvent) {
+		if (event.key === 'Tab') {
+			event.preventDefault();
+			const el = editor;
+			if (!el) return;
+			const start = el.selectionStart;
+			const end = el.selectionEnd;
+			code = code.slice(0, start) + '    ' + code.slice(end);
+			onPersist?.({ code });
+			queueMicrotask(() => {
+				el.selectionStart = el.selectionEnd = start + 4;
+			});
+		}
+	}
+</script>
+
+<div class="python-task">
+	<div class="editor-shell">
+		<div class="editor-bar">
+			<span class="file-dot" aria-hidden="true"></span>
+			<span class="file-name code-font">main.py</span>
+			<span class="mode-pill">Python</span>
+		</div>
+		<textarea
+			class="code-editor code-font"
+			bind:this={editor}
+			value={code}
+			oninput={onCodeInput}
+			spellcheck="false"
+			autocapitalize="off"
+			autocomplete="off"
+			aria-label="Редактор коду Python"
+			onkeydown={onKeydown}
+		></textarea>
+	</div>
+
+	{#if !nativeAvailable}
+		<p class="native-hint">
+			Щоб запускати Python-код, відкрий сайт у застосунку <strong>Logika Lab</strong>.
+		</p>
+	{/if}
+
+	{#if nativeAvailable && usesGraphics && busy}
+		<p class="native-hint">▶ Гра відкриється в окремому нативному вікні Python</p>
+	{/if}
+
+	{#if nativeAvailable && busy}
+		<form class="stdin-row" onsubmit={submitStdin}>
+			<span class="stdin-label code-font">stdin ›</span>
+			<input
+				bind:this={nativeStdinEl}
+				bind:value={nativeStdin}
+				placeholder="Введи відповідь програмі й натисни Enter"
+				autocomplete="off"
+				aria-label="Ввід для програми"
+			/>
+			<button class="btn" type="submit">Надіслати</button>
+		</form>
+	{/if}
+
+	<div class="actions">
+		<button class="btn" onclick={runCode} disabled={busy || !nativeAvailable}>
+			{running ? statusText || 'Запускаємо…' : '▶ Запустити код'}
+		</button>
+		<button class="btn btn-primary" onclick={check} disabled={busy || !nativeAvailable}>
+			{checking ? statusText || 'Перевіряємо…' : 'Перевірити'}
+		</button>
+		{#if busy}
+			<button class="btn btn-stop" onclick={handleStop}>■ Зупинити</button>
+		{/if}
+		{#if expected !== null}
+			<span class="expected-hint">Очікуваний результат є в підзавданнях</span>
+		{/if}
+	</div>
+
+	{#if message}
+		<p class="message {messageKind}" role="status">{message}</p>
+	{/if}
+
+	<div class="terminal">
+		<div class="terminal-head">
+			<span>Консоль</span>
+			{#if stdout || stderr}
+				<button class="clear-btn" onclick={() => { stdout = ''; stderr = ''; }}>Очистити</button>
+			{/if}
+		</div>
+		{#if stdout || stderr}
+			<pre class="out">{#if stdout}{stdout}{/if}{#if stderr}<span class="err">{stderr}</span>{/if}</pre>
+		{:else}
+			<p class="empty">Натисни «Запустити код», щоб побачити результат тут.</p>
+		{/if}
+	</div>
+
+	{#if !code.trim()}
+		<p class="empty">Код порожній — напиши розв’язок у редакторі.</p>
+	{/if}
+</div>
+
+<style>
+	.python-task {
+		display: grid;
+		gap: 14px;
+	}
+
+	.editor-shell {
+		overflow: hidden;
+		border: 1px solid #2a3653;
+		border-radius: 16px;
+		background: #080b13;
+		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+	}
+
+	.editor-bar {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		padding: 9px 14px;
+		border-bottom: 1px solid #1c263b;
+		background: #0c111d;
+	}
+
+	.file-dot {
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: #ffbd59;
+		box-shadow: 16px 0 0 #57e39a, 32px 0 0 #ff6b7d;
+		margin-right: 34px;
+	}
+
+	.file-name {
+		font-size: 0.82rem;
+		color: #aeb8d4;
+	}
+
+	.mode-pill {
+		margin-left: auto;
+		padding: 2px 8px;
+		border-radius: 999px;
+		background: rgba(89, 216, 255, 0.1);
+		color: #89dcff;
+		font-size: 0.7rem;
+		font-weight: 700;
+	}
+
+	.code-editor {
+		display: block;
+		width: 100%;
+		min-height: 250px;
+		padding: 16px;
+		border: 0;
+		background: transparent;
+		color: #e6ecff;
+		font-size: 0.92rem;
+		line-height: 1.55;
+		outline: none;
+		resize: vertical;
+		tab-size: 4;
+		white-space: pre;
+		overflow-x: auto;
+	}
+
+	.actions {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 10px;
+	}
+
+	.expected-hint {
+		color: var(--muted);
+		font-size: 0.8rem;
+	}
+
+	.message {
+		margin: 0;
+		font-size: 0.92rem;
+		font-weight: 600;
+	}
+
+	.message.ok {
+		color: var(--good);
+	}
+
+	.message.bad {
+		color: #ffb3bd;
+	}
+
+	.message.neutral {
+		color: #a9dcff;
+	}
+
+	.terminal {
+		overflow: hidden;
+		border: 1px solid #242f48;
+		border-radius: 14px;
+		background: #070a11;
+	}
+
+	.terminal-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: 8px 14px;
+		border-bottom: 1px solid #1a2336;
+		color: #8692ae;
+		font-size: 0.76rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.clear-btn {
+		border: 0;
+		background: transparent;
+		color: #7c89a8;
+		font-size: 0.74rem;
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	.clear-btn:hover {
+		color: #c2cbe4;
+	}
+
+	.out {
+		margin: 0;
+		padding: 14px;
+		min-height: 58px;
+		color: #d5ffe9;
+		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		font-size: 0.88rem;
+		line-height: 1.5;
+		white-space: pre-wrap;
+		overflow-x: auto;
+	}
+
+	.err {
+		color: #ff9ba8;
+	}
+
+	.empty {
+		margin: 0;
+		padding: 14px;
+		color: #697590;
+		font-size: 0.86rem;
+	}
+	.btn-stop {
+		border-color: rgba(255, 107, 125, 0.45);
+		color: #ffadba;
+	}
+
+	.native-hint {
+		margin: 0;
+		padding: 10px 14px;
+		border: 1px solid rgba(139, 124, 246, 0.3);
+		border-radius: 12px;
+		background: rgba(139, 124, 246, 0.08);
+		color: #d8d0ff;
+		font-size: 0.9rem;
+	}
+
+	.stdin-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 10px;
+		border: 1px solid #263149;
+		border-radius: 12px;
+		background: rgba(5, 7, 15, 0.75);
+	}
+
+	.stdin-row input {
+		flex: 1;
+		min-width: 0;
+		padding: 8px 10px;
+		border: 1px solid #263149;
+		border-radius: 9px;
+		background: #0a0f1e;
+		color: inherit;
+		font: inherit;
+		outline: none;
+	}
+
+	.stdin-row input:focus {
+		border-color: #8b7cf6;
+	}
+
+	.stdin-label {
+		color: #a99cf7;
+		font-size: 0.82rem;
+		white-space: nowrap;
+	}
+
+</style>

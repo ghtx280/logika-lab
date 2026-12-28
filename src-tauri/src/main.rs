@@ -1,0 +1,100 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod runner;
+mod runtime;
+mod updates;
+
+use tauri::{WebviewUrl, WebviewWindowBuilder};
+
+fn app_url() -> String {
+    if let Ok(env_url) = std::env::var("LOGIKA_LAB_URL") {
+        if !env_url.trim().is_empty() {
+            return env_url;
+        }
+    }
+    option_env!("LOGIKA_LAB_URL")
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| "http://127.0.0.1:5180".to_string())
+}
+
+const BRIDGE_SCRIPT: &str = r#"
+(function () {
+  function invoke(cmd, args) {
+    var internals = window.__TAURI_INTERNALS__;
+    if (internals && typeof internals.invoke === 'function') {
+      return internals.invoke(cmd, args || {});
+    }
+    if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
+      return window.__TAURI__.core.invoke(cmd, args || {});
+    }
+    return Promise.reject(new Error('Tauri IPC недоступний'));
+  }
+  window.__LOGIKA_NATIVE__ = {
+    version: '1',
+    platform: navigator.userAgent.indexOf('Windows') >= 0 ? 'windows' : 'linux',
+    info: function () { return invoke('app_info'); },
+    start: function (payload) { return invoke('python_start', payload || {}); },
+    poll: function () { return invoke('python_poll'); },
+    stdin: function (line) { return invoke('python_stdin', { line: String(line) }); },
+    stop: function () { return invoke('python_stop'); },
+    checkUpdates: function () { return invoke('check_updates'); },
+    runScript: function (kind, script) { return invoke('run_script', { kind: String(kind), script: String(script) }); }
+  };
+})();
+"#;
+
+#[tauri::command]
+fn app_info() -> serde_json::Value {
+    println!("[logika-lab] app_info invoked");
+    runner::app_info_json(&app_url())
+}
+
+#[tauri::command]
+fn check_updates() -> serde_json::Value {
+    let data = runner::data_dir();
+    let results = updates::run_pending_updates(&app_url(), &data);
+    serde_json::to_value(results).unwrap_or_else(|_| serde_json::json!([]))
+}
+
+#[tauri::command]
+fn run_script(kind: String, script: String) -> Result<serde_json::Value, String> {
+    let data = runner::data_dir();
+    updates::run_manual_script(&kind, &script, &data)
+}
+
+fn main() {
+    tauri::Builder::default()
+        .manage(runner::RunnerState::new())
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            runner::python_start,
+            runner::python_poll,
+            runner::python_stdin,
+            runner::python_stop,
+            check_updates,
+            run_script
+        ])
+        .setup(|app| {
+            let url = app_url();
+            let parsed: tauri::Url = url
+                .parse()
+                .map_err(|e| format!("Некоректний LOGIKA_LAB_URL '{url}': {e}"))?;
+            let _window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(parsed))
+                .title("Logika Lab")
+                .inner_size(1280.0, 800.0)
+                .min_inner_size(800.0, 520.0)
+                .maximized(true)
+                .initialization_script(BRIDGE_SCRIPT)
+                .build()?;
+            let url_for_updates = app_url();
+            std::thread::spawn(move || {
+                let data = runner::data_dir();
+                let _ = std::fs::create_dir_all(&data);
+                let _ = runner::sync_assets_from_site(&url_for_updates, &data);
+                let _ = updates::run_pending_updates(&url_for_updates, &data);
+            });
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running Logika Lab");
+}

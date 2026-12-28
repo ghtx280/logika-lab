@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Logika Lab main window IPC",
+  "windows": ["main"],
+  "webviews": ["main"],
+  "remote": {
+    "urls": [
+      "http://127.0.0.1:5180/*",
+      "http://localhost:5180/*",
+      "https://logika-lab-*.vercel.app/*",
+      "https://logika-lab.vercel.app/*"
+    ]
+  },
+  "permissions": ["core:default"]
+}
