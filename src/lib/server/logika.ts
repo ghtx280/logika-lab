@@ -345,16 +345,36 @@ export async function serviceGet(path: string, params?: Record<string, string | 
 		const s = sp.toString();
 		if (s) qs = '?' + s;
 	}
-	let token = await getServiceToken();
-	let res = await platformRequest('GET', path + qs, { token });
-	if (res.status === 401) {
-		token = await getServiceToken(true);
-		res = await platformRequest('GET', path + qs, { token });
+	const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+	let lastError: unknown = null;
+	for (let attempt = 0; attempt < 3; attempt++) {
+		try {
+			let token = await getServiceToken();
+			let res = await platformRequest('GET', path + qs, { token });
+			if (res.status === 401) {
+				token = await getServiceToken(true);
+				res = await platformRequest('GET', path + qs, { token });
+			}
+			if ((res.status === 429 || res.status >= 500) && attempt < 2) {
+				await sleep(250 * (attempt + 1));
+				continue;
+			}
+			if (res.status >= 400) {
+				throw new Error(`Logika GET ${path} -> HTTP ${res.status} ${errorText(res.body)}`.trim());
+			}
+			return res.body;
+		} catch (error) {
+			lastError = error;
+			const message = error instanceof Error ? error.message : String(error);
+			const retryable = message.includes('Не вдалося зв’язатися') || message.includes('HTTP 429') || /HTTP 5\d\d/.test(message);
+			if (retryable && attempt < 2) {
+				await sleep(250 * (attempt + 1));
+				continue;
+			}
+			throw error;
+		}
 	}
-	if (res.status >= 400) {
-		throw new Error(`Logika GET ${path} -> HTTP ${res.status} ${errorText(res.body)}`.trim());
-	}
-	return res.body;
+	throw lastError instanceof Error ? lastError : new Error('Logika GET failed');
 }
 
 export async function getStudentCabinetProgress(
@@ -643,7 +663,7 @@ export async function fetchLesson(lessonId: number): Promise<LessonDetail> {
 		unitsRaw.map(async (u) => {
 			const unit = u as Record<string, unknown>;
 			const taskRefs = Array.isArray(unit.tasks) ? unit.tasks : [];
-			const tasks = await mapLimit(taskRefs, 5, async (t) => {
+			const tasks = await mapLimit(taskRefs, 4, async (t) => {
 				const ref = t as Record<string, unknown>;
 				const taskId = Number(ref.id);
 				const full = (await serviceGet(`/tasks/${taskId}`)) as Record<string, unknown>;
