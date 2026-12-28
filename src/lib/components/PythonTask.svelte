@@ -1,5 +1,12 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import { basicSetup } from 'codemirror';
+	import { EditorState } from '@codemirror/state';
+	import { EditorView, keymap } from '@codemirror/view';
+	import { indentWithTab } from '@codemirror/commands';
+	import { python } from '@codemirror/lang-python';
+	import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+	import { tags as t } from '@lezer/highlight';
 	import { hasNativeBridge, runNativePython, sendNativeStdin, stopNativePython } from '#lib/client/nativePython';
 	import type { ParsedTask } from '#lib/types';
 
@@ -25,100 +32,78 @@
 	let checking = $state(false);
 	let message = $state('');
 	let messageKind = $state<'ok' | 'bad' | 'neutral'>('neutral');
-	let editor = $state<HTMLTextAreaElement | null>(null);
-	let lineNumbers = $state<HTMLDivElement | null>(null);
-	let highlightEl = $state<HTMLPreElement | null>(null);
+	let editorHost = $state<HTMLDivElement | null>(null);
+	let editorView: EditorView | null = null;
 
-	function syncEditorScroll() {
-		if (lineNumbers && editor) lineNumbers.scrollTop = editor.scrollTop;
-		if (highlightEl && editor) {
-			highlightEl.scrollTop = editor.scrollTop;
-			highlightEl.scrollLeft = editor.scrollLeft;
-		}
-	}
-
-	const PY_KEYWORDS = new Set([
-		'False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break', 'class', 'continue',
-		'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global', 'if', 'import', 'in',
-		'is', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield'
-	]);
-	const PY_BUILTINS = new Set([
-		'print', 'input', 'len', 'range', 'str', 'int', 'float', 'bool', 'list', 'tuple', 'dict', 'set',
-		'open', 'super', 'self', 'isinstance', 'enumerate', 'zip', 'map', 'filter', 'abs', 'min', 'max',
-		'sum', 'sorted', 'reversed', 'round', 'type', 'Exception', 'ValueError', 'TypeError', 'NameError',
-		'IndexError', 'KeyError', 'True', 'False', 'None'
+	const pythonHighlight = HighlightStyle.define([
+		{ tag: [t.keyword, t.modifier, t.operatorKeyword], color: '#c7a2ff' },
+		{ tag: [t.string, t.special(t.string)], color: '#9ad48f' },
+		{ tag: [t.comment, t.lineComment, t.blockComment], color: '#6b7894', fontStyle: 'italic' },
+		{ tag: [t.number, t.bool, t.null], color: '#e8b86d' },
+		{ tag: [t.function(t.variableName), t.definition(t.variableName)], color: '#7fd1ff' },
+		{ tag: [t.className, t.typeName, t.standard(t.variableName)], color: '#6fb8ff' },
+		{ tag: t.propertyName, color: '#9cc4ff' }
 	]);
 
-	function escapeHtml(value: string): string {
-		return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-	}
+	const editorTheme = EditorView.theme(
+		{
+			'&': { backgroundColor: 'var(--bg)', color: 'var(--text)', fontSize: '0.92rem' },
+			'.cm-content': {
+				fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+				padding: '14px 0',
+				caretColor: 'var(--text)'
+			},
+			'.cm-scroller': {
+				fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+				lineHeight: '1.55'
+			},
+			'.cm-gutters': {
+				backgroundColor: 'var(--bg)',
+				color: '#4f5d7a',
+				borderRight: '1px solid #1c263b'
+			},
+			'.cm-activeLine': { backgroundColor: 'rgba(255, 255, 255, 0.035)' },
+			'.cm-activeLineGutter': { backgroundColor: 'rgba(255, 255, 255, 0.04)' },
+			'&.cm-focused': { outline: 'none' },
+			'.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection': {
+				backgroundColor: 'rgba(111, 184, 255, 0.28) !important'
+			},
+			'.cm-cursor': { borderLeftColor: 'var(--text)' }
+		},
+		{ dark: true }
+	);
 
-	function highlightPython(source: string): string {
-		let out = '';
-		let i = 0;
-		const isIdent = (ch: string) => /[A-Za-z0-9_\u0400-\u04FF]/.test(ch);
-		while (i < source.length) {
-			const ch = source[i];
-			if (ch === '#') {
-				let j = source.indexOf('\n', i);
-				if (j === -1) j = source.length;
-				out += `<span class="tok-comment">${escapeHtml(source.slice(i, j))}</span>`;
-				i = j;
-				continue;
-			}
-			if (ch === '"' || ch === "'") {
-				const quote = ch;
-				const triple = source.startsWith(quote.repeat(3), i);
-				let j = i + (triple ? 3 : 1);
-				while (j < source.length) {
-					if (source[j] === '\\') {
-						j += 2;
-						continue;
-					}
-					if (triple) {
-						if (source.startsWith(quote.repeat(3), j)) {
-							j += 3;
-							break;
+	function createEditor() {
+		if (!editorHost) return;
+		editorView?.destroy();
+		editorView = new EditorView({
+			state: EditorState.create({
+				doc: code,
+				extensions: [
+					basicSetup,
+					python(),
+					syntaxHighlighting(pythonHighlight),
+					editorTheme,
+					EditorView.contentAttributes.of({
+						'aria-label': 'Редактор коду Python',
+						spellcheck: 'false',
+						autocapitalize: 'off',
+						autocomplete: 'off'
+					}),
+					keymap.of([indentWithTab]),
+					EditorView.updateListener.of((update) => {
+						if (!update.docChanged) return;
+						const next = update.state.doc.toString();
+						if (next !== code) {
+							code = next;
+							onPersist?.({ code });
 						}
-					} else {
-						if (source[j] === quote) {
-							j++;
-							break;
-						}
-						if (source[j] === '\n') break;
-					}
-					j++;
-				}
-				out += `<span class="tok-str">${escapeHtml(source.slice(i, j))}</span>`;
-				i = j;
-				continue;
-			}
-			if (isIdent(ch)) {
-				let j = i + 1;
-				while (j < source.length && isIdent(source[j])) j++;
-				const word = source.slice(i, j);
-				let cls = '';
-				if (PY_KEYWORDS.has(word)) cls = 'tok-kw';
-				else if (PY_BUILTINS.has(word)) cls = 'tok-bi';
-				else if (source[j] === '(') cls = 'tok-fn';
-				out += cls ? `<span class="${cls}">${escapeHtml(word)}</span>` : escapeHtml(word);
-				i = j;
-				continue;
-			}
-			if (/[0-9]/.test(ch)) {
-				let j = i + 1;
-				while (j < source.length && /[0-9a-fA-FxXoObB_.]/.test(source[j])) j++;
-				out += `<span class="tok-num">${escapeHtml(source.slice(i, j))}</span>`;
-				i = j;
-				continue;
-			}
-			out += escapeHtml(ch);
-			i++;
-		}
-		return out + (source.endsWith('\n') ? ' ' : '');
+					})
+				]
+			}),
+			parent: editorHost
+		});
 	}
-
-	const highlightedCode = $derived(highlightPython(code));
 	let statusText = $state('');
 	let destroyed = false;
 	let nativeAvailable = $state(false);
@@ -207,10 +192,13 @@
 
 	onMount(() => {
 		nativeAvailable = hasNativeBridge();
+		createEditor();
 	});
 
 	onDestroy(() => {
 		destroyed = true;
+		editorView?.destroy();
+		editorView = null;
 		stopNativePython();
 	});
 
@@ -297,92 +285,6 @@
 		}
 	}
 
-	function onCodeInput(event: Event) {
-		code = (event.currentTarget as HTMLTextAreaElement).value;
-		onPersist?.({ code });
-	}
-
-	function applyCode(next: string, selStart: number, selEnd: number) {
-		const el = editor;
-		code = next;
-		onPersist?.({ code });
-		queueMicrotask(() => {
-			if (!el) return;
-			el.selectionStart = selStart;
-			el.selectionEnd = selEnd;
-		});
-	}
-
-	function selectedLineRange(value: string, start: number, end: number) {
-		const lineStart = value.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
-		let lineEnd = value.indexOf('\n', end);
-		if (lineEnd === -1) lineEnd = value.length;
-		if (end > start && value[end - 1] === '\n') lineEnd = end - 1;
-		return { lineStart, lineEnd };
-	}
-
-	function onKeydown(event: KeyboardEvent) {
-		const el = editor;
-		if (!el) return;
-		const start = el.selectionStart;
-		const end = el.selectionEnd;
-		if (event.key === 'Tab') {
-			event.preventDefault();
-			const shift = event.shiftKey;
-			const { lineStart, lineEnd } = selectedLineRange(code, start, end);
-			const block = code.slice(lineStart, lineEnd);
-			const lines = block.split('\n');
-			if (shift) {
-				const nextLines = lines.map((line) => {
-					if (line.startsWith('\t')) return line.slice(1);
-					return line.replace(/^ {1,4}/, '');
-				});
-				const nextBlock = nextLines.join('\n');
-				const removed = block.length - nextBlock.length;
-				const next = code.slice(0, lineStart) + nextBlock + code.slice(lineEnd);
-				applyCode(next, Math.max(lineStart, start - Math.min(4, start - lineStart)), Math.max(lineStart, end - removed));
-				return;
-			}
-			if (block.includes('\n') || start !== end) {
-				const nextBlock = lines.map((line) => '    ' + line).join('\n');
-				const added = nextBlock.length - block.length;
-				const next = code.slice(0, lineStart) + nextBlock + code.slice(lineEnd);
-				applyCode(next, start + 4, end + added);
-				return;
-			}
-			const next = code.slice(0, start) + '    ' + code.slice(end);
-			applyCode(next, start + 4, start + 4);
-			return;
-		}
-		if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
-			event.preventDefault();
-			const before = code.slice(0, start);
-			const lineStart = before.lastIndexOf('\n') + 1;
-			const currentLine = before.slice(lineStart);
-			const leading = (currentLine.match(/^[ \t]*/) ?? [''])[0];
-			const extra = currentLine.trimEnd().endsWith(':') ? '    ' : '';
-			const insert = '\n' + leading + extra;
-			const next = code.slice(0, start) + insert + code.slice(end);
-			const pos = start + insert.length;
-			applyCode(next, pos, pos);
-			return;
-		}
-		if ((event.ctrlKey || event.metaKey) && event.key === '/') {
-			event.preventDefault();
-			const { lineStart, lineEnd } = selectedLineRange(code, start, end);
-			const block = code.slice(lineStart, lineEnd);
-			const lines = block.split('\n');
-			const allCommented = lines.every((line) => line.trim() === '' || line.trimStart().startsWith('#'));
-			const nextLines = lines.map((line) => {
-				if (!line.trim()) return line;
-				if (allCommented) return line.replace(/^(\s*)# ?/, '$1');
-				return line.replace(/^(\s*)/, '$1# ');
-			});
-			const nextBlock = nextLines.join('\n');
-			const next = code.slice(0, lineStart) + nextBlock + code.slice(lineEnd);
-			applyCode(next, lineStart, lineStart + nextBlock.length);
-		}
-	}
 </script>
 
 <div class="python-task">
@@ -392,24 +294,7 @@
 			<span class="file-name code-font">main.py</span>
 			<span class="mode-pill">Python</span>
 		</div>
-		<div class="editor-body">
-			<div class="line-numbers" bind:this={lineNumbers} aria-hidden="true">
-				{#each Array.from({ length: Math.max(1, code.split('\n').length) }) as _, i (i)}
-					<span>{i + 1}</span>
-				{/each}
-			</div>
-			<textarea
-				class="code-editor code-font"
-				bind:this={editor}
-				value={code}
-				oninput={onCodeInput}
-				onkeydown={onKeydown}
-				spellcheck="false"
-				autocapitalize="off"
-				autocomplete="off"
-				aria-label="Редактор коду Python"
-			></textarea>
-		</div>
+		<div class="editor-host" bind:this={editorHost}></div>
 	</div>
 
 	{#if !nativeAvailable}
@@ -521,104 +406,44 @@
 		font-weight: 700;
 	}
 
-	.editor-body {
-		display: flex;
-		align-items: stretch;
-		height: 320px;
+	.editor-host {
 		background: var(--bg);
 	}
 
-	.line-numbers {
-		display: flex;
-		flex-direction: column;
-		flex: none;
-		min-width: 42px;
-		padding: 16px 8px 16px 12px;
-		border-right: 1px solid #1c263b;
-		color: #4f5d7a;
-		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-		font-size: 0.82rem;
-		line-height: 1.55;
-		text-align: right;
-		user-select: none;
-		tab-size: 4;
-		white-space: pre;
-		overflow: hidden;
-	}
-
-	.code-wrap {
-		position: relative;
-		flex: 1;
-		min-width: 0;
-		height: 100%;
-	}
-
-	.code-highlight,
-	.code-editor {
-		position: absolute;
-		inset: 0;
-		margin: 0;
-		padding: 16px;
-		border: 0;
-		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-		font-size: 0.92rem;
-		line-height: 1.55;
-		tab-size: 4;
-		white-space: pre;
-		word-break: normal;
-		overflow-wrap: normal;
-	}
-
-	.code-highlight {
-		z-index: 0;
-		overflow: auto;
-		pointer-events: none;
+	.editor-host :global(.cm-editor) {
+		background: var(--bg);
 		color: var(--text);
-		background: transparent;
-		scrollbar-width: none;
+		font-size: 0.92rem;
+		max-height: 520px;
 	}
 
-	.code-highlight::-webkit-scrollbar {
-		display: none;
-	}
-
-	.code-highlight :global(.tok-comment) {
-		color: #6b7894;
-		font-style: italic;
-	}
-
-	.code-highlight :global(.tok-kw) {
-		color: #c7a2ff;
-	}
-
-	.code-highlight :global(.tok-str) {
-		color: #9ad48f;
-	}
-
-	.code-highlight :global(.tok-num) {
-		color: #e8b86d;
-	}
-
-	.code-highlight :global(.tok-bi) {
-		color: #6fb8ff;
-	}
-
-	.code-highlight :global(.tok-fn) {
-		color: #7fd1ff;
-	}
-
-	.code-editor {
-		z-index: 1;
-		background: transparent;
-		color: transparent;
-		-webkit-text-fill-color: transparent;
-		caret-color: var(--text);
+	.editor-host :global(.cm-editor.cm-focused) {
 		outline: none;
-		resize: none;
-		overflow: auto;
 	}
 
-	.code-editor::selection {
+	.editor-host :global(.cm-scroller) {
+		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		line-height: 1.55;
+	}
+
+	.editor-host :global(.cm-content) {
+		padding: 14px 0;
+		caret-color: var(--text);
+	}
+
+	.editor-host :global(.cm-gutters) {
+		background: var(--bg);
+		color: #4f5d7a;
+		border-right: 1px solid #1c263b;
+	}
+
+	.editor-host :global(.cm-activeLine),
+	.editor-host :global(.cm-activeLineGutter) {
+		background: rgba(255, 255, 255, 0.035);
+	}
+
+	.editor-host :global(.cm-selectionBackground),
+	.editor-host :global(.cm-focused .cm-selectionBackground) {
 		background: rgba(111, 184, 255, 0.28);
 	}
 
