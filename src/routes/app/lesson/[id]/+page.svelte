@@ -341,15 +341,6 @@
 				</div>
 			</div>
 		</header>
-		{#if lesson.materials.length}
-			<div class="materials">
-				<span class="materials-label">Матеріали:</span>
-				{#each lesson.materials as material, i (i)}
-					<a href={material.link} target="_blank" rel="noreferrer">{material.name} ↗</a>
-				{/each}
-			</div>
-		{/if}
-
 		<div class="lesson-layout">
 			<aside class="sidebar card" aria-label="Завдання уроку">
 				<p class="side-title">Завдання</p>
@@ -525,27 +516,6 @@
 	.count-big span {
 		color: var(--muted);
 		font-size: 1rem;
-	}
-
-	.materials {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 10px;
-		margin-bottom: 18px;
-		font-size: 0.84rem;
-	}
-
-	.materials-label {
-		color: var(--muted);
-	}
-
-	.materials a {
-		color: var(--text);
-		text-decoration: none;
-	}
-
-	.materials a:hover {
-		text-decoration: underline;
 	}
 
 	.lesson-layout {

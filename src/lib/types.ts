@@ -96,7 +96,6 @@ export type LessonUnit = {
 export type LessonDetail = {
 	id: number;
 	name: string;
-	materials: Array<{ name: string; link: string }>;
 	units: LessonUnit[];
 };
 

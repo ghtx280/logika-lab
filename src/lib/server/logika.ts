@@ -739,14 +739,8 @@ export async function fetchLesson(lessonId: number): Promise<LessonDetail> {
 	const cached = lessonCache.get(lessonId);
 	if (cached && Date.now() - cached.at < CACHE_MS) return cached.data;
 	const raw = (await serviceGet(`/lessons/${lessonId}`)) as Record<string, unknown>;
-	const materials = Array.isArray(raw.lessonMaterials)
-		? raw.lessonMaterials
-				.map((m) => {
-					const mm = (m && typeof m === 'object' ? m : {}) as Record<string, unknown>;
-					return { name: String(mm.name ?? 'Матеріал'), link: String(mm.link ?? '') };
-				})
-				.filter((m) => m.link)
-		: [];
+	// lessonMaterials — це матеріали вчителя (презентації, відео, відповіді); у клієнт не віддаємо.
+	// Матеріали завдань (картинки, посилання) залишаються в описах завдань.
 	const unitsRaw = Array.isArray(raw.units) ? raw.units : [];
 	const units = await Promise.all(
 		unitsRaw.map(async (u) => {
@@ -768,7 +762,6 @@ export async function fetchLesson(lessonId: number): Promise<LessonDetail> {
 	const data: LessonDetail = {
 		id: Number(raw.id ?? lessonId),
 		name: String(raw.name ?? 'Урок'),
-		materials,
 		units
 	};
 	lessonCache.set(lessonId, { at: Date.now(), data });
