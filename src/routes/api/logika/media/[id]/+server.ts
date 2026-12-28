@@ -1,4 +1,6 @@
 import type { RequestHandler } from './$types';
+
+export const config = { maxDuration: 60 };
 import { fetchMedia } from '#lib/server/logika';
 import { requireSession } from '#lib/server/auth';
 

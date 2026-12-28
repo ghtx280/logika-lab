@@ -1,4 +1,6 @@
 import type { RequestHandler } from './$types';
+
+export const config = { maxDuration: 60 };
 import { fetchLesson } from '#lib/server/logika';
 import { errorJson, json } from '#lib/server/http';
 import { requireSession } from '#lib/server/auth';

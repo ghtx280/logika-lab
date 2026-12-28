@@ -16,3 +16,4 @@ src-tauri/gen
 src-tauri/resources/runtime
 __pycache__
 src-tauri/resources/runtime-*.zip
+.env*

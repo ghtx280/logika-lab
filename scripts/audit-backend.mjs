@@ -30,6 +30,10 @@ class Client {
 		const headers = {};
 		if (body !== undefined) headers['content-type'] = 'application/json';
 		if (auth && this.cookie) headers.cookie = this.cookie;
+		if (method !== 'GET' && method !== 'HEAD') {
+			headers.origin = BASE;
+			headers.referer = BASE + '/';
+		}
 		const res = await fetch(BASE + path, {
 			method,
 			headers,
