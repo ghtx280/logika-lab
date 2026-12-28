@@ -514,3 +514,34 @@ export async function setClientMeta(key: string, value: string): Promise<void> {
 		[key, value, Date.now()]
 	);
 }
+
+export async function acquireClientLock(name: string, owner: string, ttlMs: number): Promise<boolean> {
+	await ensureInit();
+	const key = 'lock:' + name;
+	const now = Date.now();
+	if (backend === 'turso' && turso) {
+		const result = await turso.execute({
+			sql: `INSERT INTO client_meta (key, value, updated_at) VALUES (?, ?, ?)
+			 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+			 WHERE client_meta.updated_at <= ? RETURNING key`,
+			args: [key, owner, now, now - ttlMs]
+		});
+		return result.rows.length > 0;
+	}
+	if (!local) return false;
+	const row = local
+		.prepare('SELECT value, updated_at FROM client_meta WHERE key = ?')
+		.get(key) as { value: string; updated_at: number } | undefined;
+	if (row && now - Number(row.updated_at) < ttlMs) return false;
+	local
+		.prepare(
+			`INSERT INTO client_meta (key, value, updated_at) VALUES (?, ?, ?)
+			 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+		)
+		.run(key, owner, now);
+	return true;
+}
+
+export async function releaseClientLock(name: string, owner: string): Promise<void> {
+	await dbRun('DELETE FROM client_meta WHERE key = ? AND value = ?', ['lock:' + name, owner]);
+}

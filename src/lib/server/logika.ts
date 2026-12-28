@@ -2,8 +2,8 @@ import { publicEncrypt, constants } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { createHash } from 'node:crypto';
-import { getInlineMedia, saveInlineMedia } from './db';
+import { createHash, randomBytes } from 'node:crypto';
+import { acquireClientLock, getClientMeta, getInlineMedia, releaseClientLock, saveInlineMedia, setClientMeta } from './db';
 import type {
 	CourseSummary,
 	LessonDetail,
@@ -236,7 +236,9 @@ type ServiceAuth = {
 	password: string | null;
 };
 
-let serviceAuthCache: ServiceAuth | null = null;
+type StoredServiceAuth = ServiceAuth & { updatedAt?: number };
+const SERVICE_AUTH_KEY = 'serviceAuthV1';
+let serviceAuthMemory: StoredServiceAuth | null = null;
 
 function readDevKeys(): ServiceAuth {
 	const result: ServiceAuth = { accessToken: null, refreshToken: null, login: null, password: null };
@@ -263,6 +265,17 @@ function initialServiceAuth(): ServiceAuth {
 	};
 }
 
+function envWithDevFallback(): ServiceAuth {
+	const env = initialServiceAuth();
+	const dev = readDevKeys();
+	return {
+		accessToken: env.accessToken || dev.accessToken,
+		refreshToken: env.refreshToken || dev.refreshToken,
+		login: env.login || dev.login,
+		password: env.password || dev.password
+	};
+}
+
 function jwtExpiresAt(token: string): number | null {
 	try {
 		const part = token.split('.')[1];
@@ -275,14 +288,62 @@ function jwtExpiresAt(token: string): number | null {
 	}
 }
 
-async function renewServiceToken(): Promise<string> {
-	if (!serviceAuthCache) serviceAuthCache = initialServiceAuth();
-	let auth = serviceAuthCache;
-	const envAuth = initialServiceAuth();
-	if (!auth.accessToken && !auth.refreshToken && !auth.login) {
-		auth = { ...readDevKeys(), ...Object.fromEntries(Object.entries(envAuth).filter(([, v]) => v)) } as ServiceAuth;
-		serviceAuthCache = auth;
+function tokenUsable(token: string | null | undefined, rejectedToken?: string | null): boolean {
+	if (!token) return false;
+	if (rejectedToken && token === rejectedToken) return false;
+	const exp = jwtExpiresAt(token);
+	if (!exp) return true;
+	return exp - Date.now() > 60_000;
+}
+
+async function loadStoredServiceAuth(): Promise<StoredServiceAuth> {
+	if (serviceAuthMemory) return serviceAuthMemory;
+	try {
+		const meta = await getClientMeta(SERVICE_AUTH_KEY);
+		if (meta) {
+			const parsed = JSON.parse(meta.value) as ServiceAuth;
+			const stored: StoredServiceAuth = {
+				accessToken: parsed.accessToken ?? null,
+				refreshToken: parsed.refreshToken ?? null,
+				login: parsed.login ?? null,
+				password: parsed.password ?? null,
+				updatedAt: meta.updatedAt
+			};
+			serviceAuthMemory = stored;
+			return stored;
+		}
+	} catch {
+		/* ignore DB issues and fallback to env */
 	}
+	const fallback = envWithDevFallback();
+	serviceAuthMemory = fallback;
+	return fallback;
+}
+
+async function saveServiceAuth(auth: StoredServiceAuth): Promise<void> {
+	serviceAuthMemory = auth;
+	try {
+		await setClientMeta(
+			SERVICE_AUTH_KEY,
+			JSON.stringify({
+				accessToken: auth.accessToken,
+				refreshToken: auth.refreshToken,
+				login: auth.login,
+				password: auth.password
+			})
+		);
+	} catch {
+		/* keep in memory */
+	}
+}
+
+async function renewServiceToken(): Promise<string> {
+	const auth: ServiceAuth = { ...(await loadStoredServiceAuth()) };
+	const envAuth = envWithDevFallback();
+	if (!auth.login) auth.login = envAuth.login;
+	if (!auth.password) auth.password = envAuth.password;
+	if (!auth.refreshToken) auth.refreshToken = envAuth.refreshToken;
+	if (!auth.accessToken && envAuth.accessToken) auth.accessToken = envAuth.accessToken;
 
 	if (auth.refreshToken) {
 		const res = await platformRequest('POST', '/auth/refresh_token', { body: { refreshToken: auth.refreshToken } });
@@ -290,8 +351,13 @@ async function renewServiceToken(): Promise<string> {
 			const token = extractToken(res.body);
 			if (token) {
 				const p = unwrapAuth(res.body);
-				auth.accessToken = token;
-				if (typeof p.refreshToken === 'string') auth.refreshToken = p.refreshToken;
+				const next: StoredServiceAuth = {
+					accessToken: token,
+					refreshToken: typeof p.refreshToken === 'string' && p.refreshToken ? p.refreshToken : auth.refreshToken,
+					login: auth.login,
+					password: auth.password
+				};
+				await saveServiceAuth(next);
 				return token;
 			}
 		}
@@ -303,38 +369,61 @@ async function renewServiceToken(): Promise<string> {
 			const token = extractToken(res.body);
 			if (token) {
 				const p = unwrapAuth(res.body);
-				auth.accessToken = token;
-				if (typeof p.refreshToken === 'string') auth.refreshToken = p.refreshToken;
+				const next: StoredServiceAuth = {
+					accessToken: token,
+					refreshToken: typeof p.refreshToken === 'string' && p.refreshToken ? p.refreshToken : null,
+					login: auth.login,
+					password: auth.password
+				};
+				await saveServiceAuth(next);
 				return token;
 			}
 		}
 		throw new Error('Сервісний вхід Logika не вдався: ' + (errorText(res.body) || `HTTP ${res.status}`));
 	}
 
-	// Останній шанс — якщо є тільки accessToken
-	if (auth.accessToken) return auth.accessToken;
+	if (envAuth.accessToken) return envAuth.accessToken;
 	throw new Error('Немає сервісного токена Logika (задай LOGIKA_SERVICE_* у змінних оточення)');
 }
 
-let serviceRenewPromise: Promise<string> | null = null;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function getServiceToken(force = false): Promise<string> {
-	if (!serviceAuthCache) {
-		const env = initialServiceAuth();
-		if (env.accessToken || env.refreshToken || env.login) serviceAuthCache = env;
-		else serviceAuthCache = readDevKeys();
+async function getServiceToken(rejectedToken?: string | null): Promise<string> {
+	const hasRejected = typeof rejectedToken === 'string' && rejectedToken.length > 0;
+	if (!hasRejected) {
+		const mem = serviceAuthMemory;
+		if (mem && tokenUsable(mem.accessToken)) return mem.accessToken!;
+		const stored = await loadStoredServiceAuth();
+		if (tokenUsable(stored.accessToken)) return stored.accessToken!;
 	}
-	const auth = serviceAuthCache;
-	if (!force && auth.accessToken) {
-		const exp = jwtExpiresAt(auth.accessToken);
-		if (!exp || exp - Date.now() > 60_000) return auth.accessToken;
+	const owner = randomBytes(8).toString('hex');
+	for (let attempt = 0; attempt < 80; attempt++) {
+		let acquired = false;
+		try {
+			acquired = await acquireClientLock('serviceAuth', owner, 20_000);
+		} catch {
+			acquired = true;
+		}
+		if (acquired) {
+			try {
+				const fresh = await loadStoredServiceAuth();
+				if (tokenUsable(fresh.accessToken, rejectedToken)) return fresh.accessToken!;
+				// Перечитуємо з БД, щоб не використати застарілий memory-кеш
+				serviceAuthMemory = null;
+				const stored = await loadStoredServiceAuth();
+				if (tokenUsable(stored.accessToken, rejectedToken)) return stored.accessToken!;
+				return await renewServiceToken();
+			} finally {
+				await releaseClientLock('serviceAuth', owner).catch(() => {});
+			}
+		}
+		await sleep(250);
+		serviceAuthMemory = null;
+		const waited = await loadStoredServiceAuth();
+		if (tokenUsable(waited.accessToken, rejectedToken)) return waited.accessToken!;
 	}
-	if (!serviceRenewPromise) {
-		serviceRenewPromise = renewServiceToken().finally(() => {
-			serviceRenewPromise = null;
-		});
-	}
-	return serviceRenewPromise;
+	serviceAuthMemory = null;
+	return await renewServiceToken();
 }
 
 export async function serviceGet(path: string, params?: Record<string, string | number | boolean>) {
@@ -352,7 +441,7 @@ export async function serviceGet(path: string, params?: Record<string, string | 
 			let token = await getServiceToken();
 			let res = await platformRequest('GET', path + qs, { token });
 			if (res.status === 401) {
-				token = await getServiceToken(true);
+				token = await getServiceToken(token);
 				res = await platformRequest('GET', path + qs, { token });
 			}
 			if ((res.status === 429 || res.status >= 500) && attempt < 2) {
