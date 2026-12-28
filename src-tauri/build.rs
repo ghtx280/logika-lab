@@ -8,6 +8,7 @@ fn main() {
             "python_stop",
             "check_updates",
             "run_script",
+            "open_external",
         ]),
     );
     tauri_build::try_build(attributes).expect("failed to run tauri-build");

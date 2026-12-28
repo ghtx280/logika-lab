@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ParsedTask } from '#lib/types';
+	import type { ParsedTask, TaskQuestion, TaskQuestionAnswer } from '#lib/types';
 
 	let {
 		task,
@@ -30,6 +30,26 @@
 	let selected = $state<Record<number, string[]>>(readSelected(initial?.selected));
 	let checked = $state(false);
 	let message = $state('');
+
+	function choiceTypeValue(q: TaskQuestion): string {
+		const ct = q.choiceType;
+		if (ct && typeof ct === 'object' && typeof ct.value === 'string') return ct.value.toUpperCase();
+		if (typeof ct === 'string') return ct.toUpperCase();
+		return '';
+	}
+
+	function isMultipleQuestion(q: TaskQuestion): boolean {
+		const ct = choiceTypeValue(q);
+		if (ct === 'SINGLE') return false;
+		if (ct === 'MANUAL' || ct === 'MULTIPLE' || ct === 'MULTI') return true;
+		if (q.answerType === 'multiple') return true;
+		return (q.answerList ?? []).filter((a) => a.isCorrect).length > 1;
+	}
+
+	function answerMediaId(answer: TaskQuestionAnswer): number | null {
+		const id = answer.mediaDto && typeof answer.mediaDto.id === 'number' ? answer.mediaDto.id : null;
+		return id !== null && Number.isFinite(id) && id > 0 ? id : null;
+	}
 
 	function toggle(qi: number, answerId: string, multiple: boolean) {
 		if (checked) {
@@ -97,11 +117,19 @@
 					<button
 						type="button"
 						class={`answer ${stateClass(qi, answer.id)} ${(selected[qi] ?? []).includes(answer.id) ? 'selected' : ''}`}
-						onclick={() => toggle(qi, answer.id, q.choiceType === 'MULTIPLE')}
+						onclick={() => toggle(qi, answer.id, isMultipleQuestion(q))}
 						aria-pressed={(selected[qi] ?? []).includes(answer.id)}
 					>
-						<span class="marker" aria-hidden="true">{q.choiceType === 'MULTIPLE' ? '☐' : '○'}</span>
-						<span class="answer-text">{answer.text}</span>
+						<span class="marker" aria-hidden="true">{isMultipleQuestion(q) ? '☐' : '○'}</span>
+						{#if answerMediaId(answer) !== null}
+							<img
+								class="answer-image"
+								src={`/api/logika/media/${answerMediaId(answer)}`}
+								alt={answer.text || `Варіант відповіді ${ai + 1}`}
+							/>
+						{:else}
+							<span class="answer-text">{answer.text}</span>
+						{/if}
 					</button>
 				{/each}
 			</div>
@@ -206,6 +234,16 @@
 	.answer-text {
 		font-weight: 550;
 		white-space: pre-wrap;
+	}
+
+	.answer-image {
+		display: block;
+		max-width: min(100%, 420px);
+		max-height: 240px;
+		object-fit: contain;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		background: var(--bg-2);
 	}
 
 	.actions {

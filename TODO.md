@@ -55,3 +55,10 @@
 - [x] Дозволи Tauri v2 ACL для команд моста (`app_info`, `python_start/poll/stdin/stop`, `check_updates`, `run_script`) через `build.rs` `AppManifest` + `capabilities/default.json`; виправлено помилку «Command python_start not allowed by ACL».
 - [x] `PythonTask.svelte` показує реальний текст помилки моста замість загального «Помилка запуску».
 - [x] Перевірено на Linux-релізі: Python-рантайм розпаковується, pygame-вікно відкривається, Stop зупиняє процес.
+
+## M2 завершено (2026-12-28)
+- [x] Швидкий запуск Python: hardlink-ассети у workspace, без синхронного мережевого синку статичних ассетів, кеш хешу рантайму; `python_start` ~55 мс.
+- [x] Зовнішні посилання з описів/підзадач відкриваються в системному браузері (Tauri `open_external`, `xdg-open`/`rundll32`, ACL-дозвіл).
+- [x] CHOICE: множинний вибір за `choiceType` (MANUAL/SINGLE) і кількістю правильних, відповіді-картинки; медіа в підзадачах.
+- [x] Редактор Python: підсвітка, номери рядків, автовідступ, Tab/Shift+Tab, Ctrl+/.
+- [x] Перевірено локально: GAP (5 пропусків), CHOICE multi (4 відповіді), Python автоперевірка («Hello, world!»), відновлення коду, зовнішнє посилання через fake xdg-open.

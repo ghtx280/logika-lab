@@ -28,6 +28,27 @@
 	} = $props();
 
 	const title = $derived(task.title?.trim() || task.name);
+	type SubtaskImage = { id: number; link: string; title: string; alt: string };
+	function subtaskMediaImages(media: unknown): SubtaskImage[] {
+		if (!media || typeof media !== 'object') return [];
+		const list = (media as Record<string, unknown>).image;
+		if (!Array.isArray(list)) return [];
+		const out: SubtaskImage[] = [];
+		for (const raw of list) {
+			if (!raw || typeof raw !== 'object') continue;
+			const item = raw as Record<string, unknown>;
+			const mediaDto = item.mediaDto && typeof item.mediaDto === 'object' ? (item.mediaDto as Record<string, unknown>) : null;
+			const id = mediaDto && typeof mediaDto.id === 'number' ? mediaDto.id : null;
+			if (!id || id <= 0) continue;
+			out.push({
+				id,
+				link: typeof item.link === 'string' ? item.link : '',
+				title: typeof item.title === 'string' ? item.title : '',
+				alt: typeof item.description === 'string' && item.description ? item.description : typeof item.title === 'string' && item.title ? item.title : 'Матеріал завдання'
+			});
+		}
+		return out;
+	}
 	const labels: Record<string, string> = {
 		CHOICE: 'Вибір відповіді',
 		GAP_TEXT: 'Заповни пропуски',
@@ -82,6 +103,18 @@
 						{#if st.descriptionHtml}
 							<Rich html={st.descriptionHtml} />
 						{/if}
+						{#each subtaskMediaImages(st.media) as img (img.id)}
+							<div class="subtask-media">
+								{#if img.link}
+									<a href={img.link} target="_blank" rel="noreferrer">
+										<img src={`/api/logika/media/${img.id}`} alt={img.alt} />
+									</a>
+								{:else}
+									<img src={`/api/logika/media/${img.id}`} alt={img.alt} />
+								{/if}
+								{#if img.title}<span class="subtask-media-caption">{img.title}</span>{/if}
+							</div>
+						{/each}
 					</div>
 				{/each}
 			</div>
@@ -223,6 +256,26 @@
 		border: 1px solid #202b42;
 		border-radius: 12px;
 		background: var(--bg-2);
+	}
+
+	.subtask-media {
+		display: grid;
+		gap: 6px;
+		margin-top: 10px;
+	}
+
+	.subtask-media img {
+		display: block;
+		max-width: 100%;
+		height: auto;
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		background: var(--bg-2);
+	}
+
+	.subtask-media-caption {
+		color: var(--muted);
+		font-size: 0.8rem;
 	}
 
 	.subtask-head {

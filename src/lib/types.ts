@@ -52,6 +52,8 @@ export type TaskQuestionAnswer = {
 	text?: string;
 	isCorrect?: boolean;
 	media?: unknown;
+	mediaDto?: { id?: number } | null;
+	isFitImage?: boolean;
 };
 
 export type TaskQuestion = {
@@ -59,7 +61,7 @@ export type TaskQuestion = {
 	question?: string;
 	html?: string;
 	answerType?: string;
-	choiceType?: string;
+	choiceType?: string | { label?: string; value?: string } | null;
 	answerList?: TaskQuestionAnswer[];
 };
 

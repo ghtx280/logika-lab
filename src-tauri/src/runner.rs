@@ -111,6 +111,47 @@ fn copy_file_if_changed(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn link_or_copy_asset(src: &Path, dst: &Path) -> Result<(), String> {
+    if !src.is_file() {
+        return Ok(());
+    }
+    if src.file_name().and_then(|n| n.to_str()) == Some(".synced") {
+        return Ok(());
+    }
+    if let Some(parent) = dst.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Не вдалося створити {}: {e}", parent.display()))?;
+    }
+    let same = match (fs::metadata(src), fs::metadata(dst)) {
+        (Ok(sm), Ok(dm)) => sm.len() == dm.len() && sm.modified().ok() == dm.modified().ok(),
+        _ => false,
+    };
+    if same {
+        return Ok(());
+    }
+    let _ = fs::remove_file(dst);
+    if fs::hard_link(src, dst).is_err() {
+        fs::copy(src, dst).map_err(|e| format!("Не вдалося скопіювати {}: {e}", src.display()))?;
+    }
+    Ok(())
+}
+
+fn link_assets_dir(src: &Path, dst: &Path) -> Result<(), String> {
+    if !src.is_dir() {
+        return Ok(());
+    }
+    fs::create_dir_all(dst).map_err(|e| format!("Не вдалося створити {}: {e}", dst.display()))?;
+    let entries = fs::read_dir(src).map_err(|e| format!("Не вдалося прочитати {}: {e}", src.display()))?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_file() {
+            if let Some(name) = path.file_name() {
+                link_or_copy_asset(&path, &dst.join(name))?;
+            }
+        }
+    }
+    Ok(())
+}
+
 fn copy_dir_files(src: &Path, dst: &Path) -> Result<(), String> {
     if !src.is_dir() {
         return Ok(());
@@ -167,7 +208,7 @@ fn synced_recently(data: &Path) -> bool {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    now.saturating_sub(ts) < 120
+    now.saturating_sub(ts) < 1800
 }
 
 fn asset_log(data: &Path, line: &str) {
@@ -234,28 +275,55 @@ fn fetch_limited(url: &str, timeout_secs: u64, max_bytes: usize) -> Result<Vec<u
     Ok(bytes)
 }
 
+const STATIC_MANIFEST_JSON: &str = include_str!("../../static/python-assets/manifest.json");
+
+fn static_manifest_names() -> Vec<String> {
+    serde_json::from_str::<Vec<String>>(STATIC_MANIFEST_JSON).unwrap_or_default()
+}
+
+fn local_static_source(name: &str) -> Option<PathBuf> {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    for dir in [manifest_dir.join("../static/python-assets"), manifest_dir.join("static/python-assets")] {
+        let path = dir.join(name);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+    None
+}
+
 fn sync_static_assets(base: &str, data: &Path) -> Result<(), String> {
     let dest = data.join("assets");
     fs::create_dir_all(&dest).map_err(|e| format!("assets dir: {e}"))?;
-    let static_manifest_url = format!("{base}/python-assets/manifest.json");
-    let static_body = fetch_limited(&static_manifest_url, 10, 1_000_000)?;
-    let names: Vec<String> = serde_json::from_slice(&static_body).map_err(|e| format!("static manifest JSON: {e}"))?;
-    for name in names {
-        if !valid_asset_name(&name) {
-            continue;
+    let names = static_manifest_names();
+    let missing: Vec<String> = names
+        .into_iter()
+        .filter(|name| valid_asset_name(name) && !dest.join(name).is_file())
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let mut to_fetch = Vec::new();
+    for name in missing {
+        if let Some(src) = local_static_source(&name) {
+            if fs::copy(&src, dest.join(&name)).is_ok() {
+                continue;
+            }
         }
+        to_fetch.push(name);
+    }
+    if to_fetch.is_empty() {
+        return Ok(());
+    }
+    let static_manifest_url = format!("{base}/python-assets/manifest.json");
+    let _ = fetch_limited(&static_manifest_url, 10, 1_000_000);
+    for name in to_fetch {
         let url = format!("{base}/python-assets/{name}");
         if let Ok(bytes) = fetch_limited(&url, 10, 5_000_000) {
             let target = dest.join(&name);
-            let need = match fs::read(&target) {
-                Ok(existing) => existing != bytes,
-                Err(_) => true,
-            };
-            if need {
-                let tmp = dest.join(format!("{name}.tmp-{}", std::process::id()));
-                if fs::write(&tmp, &bytes).is_ok() {
-                    let _ = fs::rename(&tmp, &target);
-                }
+            let tmp = dest.join(format!("{name}.tmp-{}", std::process::id()));
+            if fs::write(&tmp, &bytes).is_ok() {
+                let _ = fs::rename(&tmp, &target);
             }
         }
     }
@@ -413,7 +481,7 @@ pub fn prepare_workspace(data: &Path, task_id: Option<i64>, course_id: Option<i6
     let ws = data.join("workspace").join(folder);
     fs::create_dir_all(&ws).map_err(|e| format!("Не вдалося створити робочу папку {}: {e}", ws.display()))?;
     sync_assets(data)?;
-    copy_dir_files(&data.join("assets"), &ws)?;
+    link_assets_dir(&data.join("assets"), &ws)?;
     Ok(ws)
 }
 
@@ -461,6 +529,7 @@ pub fn python_start(
     course_id: Option<i64>,
     timeout_ms: Option<u64>,
 ) -> Result<StartResult, String> {
+    let started_at = Instant::now();
     println!("[logika-lab] python_start code_len={}", code.len());
     let data = data_dir();
     fs::create_dir_all(&data).map_err(|e| format!("Не вдалося створити {}: {e}", data.display()))?;
@@ -471,11 +540,14 @@ pub fn python_start(
             data.display()
         )
     })?;
+    let runtime_ms = started_at.elapsed().as_millis();
     if let Some(url) = app_url_for_sync() {
         sync_static_now(&url, &data);
         spawn_platform_sync(url, data.clone());
     }
+    let prepare_at = Instant::now();
     let workspace = prepare_workspace(&data, task_id, course_id)?;
+    let workspace_ms = prepare_at.elapsed().as_millis();
     let script_path = workspace.join("main.py");
     fs::write(&script_path, code.as_bytes())
         .map_err(|e| format!("Не вдалося записати main.py: {e}"))?;
@@ -511,6 +583,12 @@ pub fn python_start(
         .spawn()
         .map_err(|e| format!("Не вдалося запустити Python ({}): {e}", python.display()))?;
     let pid = child.id();
+    println!(
+        "[logika-lab] python_started total={}ms runtime={}ms workspace={}ms pid={pid}",
+        started_at.elapsed().as_millis(),
+        runtime_ms,
+        workspace_ms
+    );
     let stdin = child.stdin.take().map(|s| Arc::new(Mutex::new(Some(s)))).unwrap_or_else(|| Arc::new(Mutex::new(None)));
     let shared = Arc::new(Mutex::new(RunShared {
         stdout: String::new(),

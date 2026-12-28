@@ -24,6 +24,7 @@
     "allow-python-stdin",
     "allow-python-stop",
     "allow-check-updates",
-    "allow-run-script"
+    "allow-run-script",
+    "allow-open-external"
   ]
 }

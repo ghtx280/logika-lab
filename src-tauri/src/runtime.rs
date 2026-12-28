@@ -8,10 +8,23 @@ use std::os::unix::fs::PermissionsExt;
 use sha2::{Digest, Sha256};
 
 #[cfg(all(not(debug_assertions), target_os = "linux"))]
-const EMBEDDED_RUNTIME: &[u8] = include_bytes!("../resources/runtime-linux-x64.zip");
+static EMBEDDED_RUNTIME: &[u8] = include_bytes!("../resources/runtime-linux-x64.zip");
 
 #[cfg(all(not(debug_assertions), target_os = "windows"))]
-const EMBEDDED_RUNTIME: &[u8] = include_bytes!("../resources/runtime-win32-x64.zip");
+static EMBEDDED_RUNTIME: &[u8] = include_bytes!("../resources/runtime-win32-x64.zip");
+
+#[cfg(all(not(debug_assertions), any(target_os = "linux", target_os = "windows")))]
+static EMBEDDED_RUNTIME_HASH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+#[cfg(all(not(debug_assertions), any(target_os = "linux", target_os = "windows")))]
+fn embedded_runtime_hash() -> &'static str {
+    EMBEDDED_RUNTIME_HASH.get_or_init(|| {
+        let mut hasher = Sha256::new();
+        hasher.update(EMBEDDED_RUNTIME);
+        let digest = hasher.finalize();
+        digest.iter().map(|b| format!("{b:02x}")).collect()
+    })
+}
 
 pub fn runtime_dir(data: &Path) -> PathBuf {
     data.join("runtime").join("current")
@@ -32,10 +45,7 @@ pub fn ensure_runtime(data: &Path) -> Result<(), String> {
 #[cfg(all(not(debug_assertions), any(target_os = "linux", target_os = "windows")))]
 fn extract_embedded(data: &Path) -> Result<(), String> {
     let current = runtime_dir(data);
-    let mut hasher = Sha256::new();
-    hasher.update(EMBEDDED_RUNTIME);
-    let digest = hasher.finalize();
-    let hash: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    let hash = embedded_runtime_hash().to_string();
     let marker = current.join(".runtime-hash");
     if let Ok(existing) = fs::read_to_string(&marker) {
         if existing.trim() == hash && current.join(if cfg!(windows) { "python.exe" } else { "bin/python3" }).is_file() {

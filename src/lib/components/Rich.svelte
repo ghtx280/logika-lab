@@ -1,9 +1,27 @@
 <script lang="ts">
+	import { hasNativeBridge, openExternalUrl } from '#lib/client/nativePython';
+
 	let { html = '' }: { html?: string } = $props();
+
+	function externalLinks(node: HTMLElement) {
+		const onClick = (event: MouseEvent) => {
+			const target = event.target as HTMLElement | null;
+			const anchor = target?.closest?.('a');
+			if (!anchor || !hasNativeBridge()) return;
+			const href = anchor.getAttribute('href') ?? '';
+			if (!/^https?:\/\//i.test(href)) return;
+			event.preventDefault();
+			openExternalUrl(href).catch(() => {
+				/* ignore */
+			});
+		};
+		node.addEventListener('click', onClick);
+		return () => node.removeEventListener('click', onClick);
+	}
 </script>
 
 {#if html}
-	<div class="rich">{@html html}</div>
+	<div class="rich" {@attach externalLinks}>{@html html}</div>
 {/if}
 
 <style>

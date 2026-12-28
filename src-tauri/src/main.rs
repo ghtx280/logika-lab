@@ -7,6 +7,7 @@ mod webview2;
 mod updates;
 
 use tauri::{WebviewUrl, WebviewWindowBuilder};
+use std::process::{Command, Stdio};
 
 fn app_url() -> String {
     if let Ok(env_url) = std::env::var("LOGIKA_LAB_URL") {
@@ -40,10 +41,59 @@ const BRIDGE_SCRIPT: &str = r#"
     stdin: function (line) { return invoke('python_stdin', { line: String(line) }); },
     stop: function () { return invoke('python_stop'); },
     checkUpdates: function () { return invoke('check_updates'); },
-    runScript: function (kind, script) { return invoke('run_script', { kind: String(kind), script: String(script) }); }
+    runScript: function (kind, script) { return invoke('run_script', { kind: String(kind), script: String(script) }); },
+    openExternal: function (url) { return invoke('open_external', { url: String(url) }); }
   };
 })();
 "#;
+
+fn open_external_url(raw: &str) -> Result<(), String> {
+    println!("[logika-lab] open_external_url {raw}");
+    let parsed: tauri::Url = raw.parse().map_err(|e| format!("Некоректне посилання '{raw}': {e}"))?;
+    let scheme = parsed.scheme();
+    if scheme != "http" && scheme != "https" {
+        return Err(format!("Дозволені лише http/https посилання (отримано {scheme})"));
+    }
+    #[cfg(target_os = "linux")]
+    {
+        Command::new("xdg-open")
+            .arg(parsed.as_str())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("Не вдалося відкрити браузер: {e}"))?;
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", parsed.as_str()])
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("Не вдалося відкрити браузер: {e}"))?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(parsed.as_str())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("Не вдалося відкрити браузер: {e}"))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn open_external(url: String) -> Result<(), String> {
+    open_external_url(&url)
+}
 
 #[tauri::command]
 fn app_info() -> serde_json::Value {
@@ -82,19 +132,44 @@ fn main() {
             runner::python_stdin,
             runner::python_stop,
             check_updates,
-            run_script
+            run_script,
+            open_external
         ])
         .setup(|app| {
             let url = app_url();
             let parsed: tauri::Url = url
                 .parse()
                 .map_err(|e| format!("Некоректний LOGIKA_LAB_URL '{url}': {e}"))?;
+            let app_scheme = parsed.scheme().to_string();
+            let app_host = parsed.host_str().unwrap_or("").to_string();
+            let app_port = parsed.port_or_known_default();
             let _window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(parsed))
                 .title("Logika Lab")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(800.0, 520.0)
                 .maximized(true)
                 .initialization_script(BRIDGE_SCRIPT)
+                .on_navigation(move |url| {
+                    let scheme = url.scheme();
+                    if scheme != "http" && scheme != "https" {
+                        return true;
+                    }
+                    let same_origin = scheme == app_scheme
+                        && url.host_str().unwrap_or("") == app_host
+                        && url.port_or_known_default() == app_port;
+                    if same_origin {
+                        true
+                    } else {
+                        let _ = open_external_url(url.as_str());
+                        false
+                    }
+                })
+                .on_new_window(|url, _features| {
+                    if url.scheme() == "http" || url.scheme() == "https" {
+                        let _ = open_external_url(url.as_str());
+                    }
+                    tauri::webview::NewWindowResponse::Deny
+                })
                 .build()?;
             let url_for_updates = app_url();
             std::thread::spawn(move || {

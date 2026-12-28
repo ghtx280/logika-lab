@@ -21,6 +21,7 @@ export type NativeBridge = {
 	poll(): Promise<NativePollResult>;
 	stdin(line: string): Promise<void>;
 	stop(): Promise<void>;
+	openExternal(url: string): Promise<void>;
 };
 
 declare global {
@@ -121,4 +122,13 @@ export async function runNativePython(options: NativeRunOptions): Promise<{
 		await new Promise((resolve) => setTimeout(resolve, 35));
 	}
 	return { stdout, stderr, stopped: stopRequested, exitCode: null };
+}
+
+export async function openExternalUrl(url: string): Promise<boolean> {
+	const bridge = getNativeBridge();
+	if (bridge && typeof bridge.openExternal === 'function') {
+		await bridge.openExternal(url);
+		return true;
+	}
+	return false;
 }
