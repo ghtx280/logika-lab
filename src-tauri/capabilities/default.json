@@ -2,8 +2,12 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Logika Lab main window IPC",
-  "windows": ["main"],
-  "webviews": ["main"],
+  "windows": [
+    "main"
+  ],
+  "webviews": [
+    "main"
+  ],
   "remote": {
     "urls": [
       "http://127.0.0.1:5180/*",
@@ -12,5 +16,14 @@
       "https://logika-lab.vercel.app/*"
     ]
   },
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "allow-app-info",
+    "allow-python-start",
+    "allow-python-poll",
+    "allow-python-stdin",
+    "allow-python-stop",
+    "allow-check-updates",
+    "allow-run-script"
+  ]
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-python-poll"
+description = "Enables the python_poll command without any pre-configured scope."
+commands.allow = ["python_poll"]
+
+[[permission]]
+identifier = "deny-python-poll"
+description = "Denies the python_poll command without any pre-configured scope."
+commands.deny = ["python_poll"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-python-start"
+description = "Enables the python_start command without any pre-configured scope."
+commands.allow = ["python_start"]
+
+[[permission]]
+identifier = "deny-python-start"
+description = "Denies the python_start command without any pre-configured scope."
+commands.deny = ["python_start"]

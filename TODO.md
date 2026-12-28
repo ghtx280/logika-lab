@@ -50,3 +50,8 @@
 - [x] Windows Python-рантайм перевірено під Wine: `import tkinter, pygame` — OK.
 - [x] Кнопка завантаження для Windows на сторінці входу.
 - [ ] Перевірка Windows `.exe` на справжній Windows 10/11 (вхід, pygame/turtle, WebView2).
+
+## Виправлення запуску Python (2026-12-28)
+- [x] Дозволи Tauri v2 ACL для команд моста (`app_info`, `python_start/poll/stdin/stop`, `check_updates`, `run_script`) через `build.rs` `AppManifest` + `capabilities/default.json`; виправлено помилку «Command python_start not allowed by ACL».
+- [x] `PythonTask.svelte` показує реальний текст помилки моста замість загального «Помилка запуску».
+- [x] Перевірено на Linux-релізі: Python-рантайм розпаковується, pygame-вікно відкривається, Stop зупиняє процес.

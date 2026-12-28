@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-python-stdin"
+description = "Enables the python_stdin command without any pre-configured scope."
+commands.allow = ["python_stdin"]
+
+[[permission]]
+identifier = "deny-python-stdin"
+description = "Denies the python_stdin command without any pre-configured scope."
+commands.deny = ["python_stdin"]
