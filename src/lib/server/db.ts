@@ -78,6 +78,19 @@ const MIGRATIONS = [
 	`CREATE TABLE IF NOT EXISTS applied_updates (
 		id TEXT PRIMARY KEY,
 		applied_at INTEGER NOT NULL
+	)`,
+	`CREATE TABLE IF NOT EXISTS client_assets (
+		name TEXT PRIMARY KEY,
+		content_type TEXT NOT NULL,
+		data_base64 TEXT NOT NULL,
+		sha256 TEXT NOT NULL,
+		source TEXT,
+		updated_at INTEGER NOT NULL
+	)`,
+	`CREATE TABLE IF NOT EXISTS client_meta (
+		key TEXT PRIMARY KEY,
+		value TEXT NOT NULL,
+		updated_at INTEGER NOT NULL
 	)`
 ];
 
@@ -415,4 +428,89 @@ export async function markUpdateApplied(id: string): Promise<void> {
 		id,
 		Date.now()
 	]);
+}
+
+export type ClientAssetRecord = {
+	name: string;
+	contentType: string;
+	sha256: string;
+	updatedAt: number;
+};
+
+export async function listClientAssets(): Promise<ClientAssetRecord[]> {
+	const rows = await dbAll<{ name: string; content_type: string; sha256: string; updated_at: number }>(
+		'SELECT name, content_type, sha256, updated_at FROM client_assets ORDER BY name'
+	);
+	return rows.map((row) => ({
+		name: String(row.name),
+		contentType: String(row.content_type),
+		sha256: String(row.sha256),
+		updatedAt: Number(row.updated_at)
+	}));
+}
+
+export async function getClientAsset(
+	name: string
+): Promise<{ bytes: Uint8Array; contentType: string; sha256: string } | null> {
+	const rows = await dbAll<{ content_type: string; data_base64: string; sha256: string }>(
+		'SELECT content_type, data_base64, sha256 FROM client_assets WHERE name = ?',
+		[name]
+	);
+	const row = rows[0];
+	if (!row) return null;
+	return {
+		bytes: new Uint8Array(Buffer.from(String(row.data_base64), 'base64')),
+		contentType: String(row.content_type),
+		sha256: String(row.sha256)
+	};
+}
+
+export async function saveClientAssets(
+	items: Array<{ name: string; contentType: string; bytes: Uint8Array; sha256: string; source: string }>
+): Promise<void> {
+	const now = Date.now();
+	const chunkSize = 12;
+	for (let i = 0; i < items.length; i += chunkSize) {
+		const chunk = items.slice(i, i + chunkSize);
+		const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?)').join(', ');
+		const args: unknown[] = [];
+		for (const item of chunk) {
+			args.push(
+				item.name,
+				item.contentType,
+				Buffer.from(item.bytes).toString('base64'),
+				item.sha256,
+				item.source,
+				now
+			);
+		}
+		await dbRun(
+			`INSERT INTO client_assets (name, content_type, data_base64, sha256, source, updated_at)
+			 VALUES ${placeholders}
+			 ON CONFLICT(name) DO UPDATE SET
+				content_type = excluded.content_type,
+				data_base64 = excluded.data_base64,
+				sha256 = excluded.sha256,
+				source = excluded.source,
+				updated_at = excluded.updated_at`,
+			args
+		);
+	}
+}
+
+export async function getClientMeta(key: string): Promise<{ value: string; updatedAt: number } | null> {
+	const rows = await dbAll<{ value: string; updated_at: number }>(
+		'SELECT value, updated_at FROM client_meta WHERE key = ?',
+		[key]
+	);
+	const row = rows[0];
+	return row ? { value: String(row.value), updatedAt: Number(row.updated_at) } : null;
+}
+
+export async function setClientMeta(key: string, value: string): Promise<void> {
+	await dbRun(
+		`INSERT INTO client_meta (key, value, updated_at) VALUES (?, ?, ?)
+		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+		[key, value, Date.now()]
+	);
 }

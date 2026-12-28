@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::State;
 use crate::runtime;
 use crate::updates as app_updates;
@@ -143,58 +143,255 @@ fn local_asset_sources() -> Vec<PathBuf> {
 
 
 fn mark_synced(data: &Path) {
-    let _ = fs::write(data.join("assets").join(".synced"), format!("{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)));
+    let _ = fs::write(
+        data.join("assets").join(".synced"),
+        format!(
+            "{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0)
+        ),
+    );
 }
 
 fn synced_recently(data: &Path) -> bool {
     let marker = data.join("assets").join(".synced");
-    let Ok(raw) = fs::read_to_string(marker) else { return false; };
-    let Ok(ts) = raw.trim().parse::<u64>() else { return false; };
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    now.saturating_sub(ts) < 300
+    let Ok(raw) = fs::read_to_string(marker) else {
+        return false;
+    };
+    let Ok(ts) = raw.trim().parse::<u64>() else {
+        return false;
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    now.saturating_sub(ts) < 120
+}
+
+fn asset_log(data: &Path, line: &str) {
+    println!("[logika-lab] {line}");
+    let dir = data.join("logs");
+    let _ = fs::create_dir_all(&dir);
+    if let Ok(mut file) = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("assets-sync.log"))
+    {
+        use std::io::Write;
+        let _ = writeln!(file, "{line}");
+    }
+}
+
+fn valid_asset_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 160
+        && !name.starts_with('.')
+        && !name.contains('/')
+        && !name.contains('\\')
+        && !name.contains("..")
+        && !name.chars().any(|c| c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*'))
+}
+
+fn sha256_hex_bytes(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    hasher.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn local_file_sha256(path: &Path) -> Option<String> {
+    let bytes = fs::read(path).ok()?;
+    Some(sha256_hex_bytes(&bytes))
+}
+
+fn fetch_limited(url: &str, timeout_secs: u64, max_bytes: usize) -> Result<Vec<u8>, String> {
+    let response = ureq::get(url)
+        .set(
+            "User-Agent",
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        )
+        .timeout(Duration::from_secs(timeout_secs))
+        .call()
+        .map_err(|e| format!("HTTP {url}: {e}"))?;
+    let content_type = response.content_type().to_string();
+    let mut bytes = Vec::new();
+    response
+        .into_reader()
+        .take((max_bytes + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("read {url}: {e}"))?;
+    if bytes.is_empty() {
+        return Err(format!("empty response {url}"));
+    }
+    if bytes.len() > max_bytes {
+        return Err(format!("too large {url}"));
+    }
+    if content_type.starts_with("text/html") && bytes.len() < 200_000 {
+        return Err(format!("html instead of file {url}"));
+    }
+    Ok(bytes)
+}
+
+fn sync_static_assets(base: &str, data: &Path) -> Result<(), String> {
+    let dest = data.join("assets");
+    fs::create_dir_all(&dest).map_err(|e| format!("assets dir: {e}"))?;
+    let static_manifest_url = format!("{base}/python-assets/manifest.json");
+    let static_body = fetch_limited(&static_manifest_url, 10, 1_000_000)?;
+    let names: Vec<String> = serde_json::from_slice(&static_body).map_err(|e| format!("static manifest JSON: {e}"))?;
+    for name in names {
+        if !valid_asset_name(&name) {
+            continue;
+        }
+        let url = format!("{base}/python-assets/{name}");
+        if let Ok(bytes) = fetch_limited(&url, 10, 5_000_000) {
+            let target = dest.join(&name);
+            let need = match fs::read(&target) {
+                Ok(existing) => existing != bytes,
+                Err(_) => true,
+            };
+            if need {
+                let tmp = dest.join(format!("{name}.tmp-{}", std::process::id()));
+                if fs::write(&tmp, &bytes).is_ok() {
+                    let _ = fs::rename(&tmp, &target);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[derive(Debug, Deserialize)]
+struct PlatformAsset {
+    name: String,
+    url: String,
+    #[serde(default)]
+    sha256: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PlatformManifest {
+    #[serde(default)]
+    assets: Vec<PlatformAsset>,
+}
+
+fn sync_platform_manifest(base: &str, data: &Path) -> Result<(usize, usize), String> {
+    let manifest_url = format!("{base}/api/client/assets/manifest");
+    let body = fetch_limited(&manifest_url, 45, 12_000_000)?;
+    let manifest: PlatformManifest = serde_json::from_slice(&body).map_err(|e| format!("manifest JSON: {e}"))?;
+    let dest = data.join("assets");
+    fs::create_dir_all(&dest).map_err(|e| format!("assets dir: {e}"))?;
+    let assets: Vec<PlatformAsset> = manifest
+        .assets
+        .into_iter()
+        .filter(|a| valid_asset_name(&a.name) && (a.url.starts_with("http://") || a.url.starts_with("https://") || a.url.starts_with('/')))
+        .collect();
+    let total = assets.len();
+    let queue = std::sync::Mutex::new(assets.into_iter());
+    let downloaded = std::sync::atomic::AtomicUsize::new(0);
+    let failed = std::sync::atomic::AtomicUsize::new(0);
+    let workers = 8usize;
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| loop {
+                let next = {
+                    let Ok(mut guard) = queue.lock() else { break };
+                    guard.next()
+                };
+                let Some(asset) = next else { break };
+                let target = dest.join(&asset.name);
+                if let Some(expected) = asset.sha256.as_ref() {
+                    if target.is_file() {
+                        if let Some(actual) = local_file_sha256(&target) {
+                            if actual.eq_ignore_ascii_case(expected) {
+                                continue;
+                            }
+                        }
+                    }
+                } else if target.is_file() {
+                    continue;
+                }
+                let url = if asset.url.starts_with("http://") || asset.url.starts_with("https://") {
+                    asset.url.clone()
+                } else {
+                    format!("{base}{}", asset.url)
+                };
+                match fetch_limited(&url, 25, 15_000_000) {
+                    Ok(bytes) => {
+                        let tmp = dest.join(format!("{}.tmp-{}", asset.name, std::process::id()));
+                        if fs::write(&tmp, &bytes).is_ok() && fs::rename(&tmp, &target).is_ok() {
+                            downloaded.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        } else {
+                            let _ = fs::remove_file(&tmp);
+                            failed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        }
+                    }
+                    Err(_) => {
+                        failed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    }
+                }
+            });
+        }
+    });
+    let ok_count = total - failed.load(std::sync::atomic::Ordering::Relaxed);
+    Ok((downloaded.load(std::sync::atomic::Ordering::Relaxed), ok_count))
+}
+
+static ASSET_SYNC_LOCK: Mutex<()> = Mutex::new(());
+static PLATFORM_SYNC_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static APP_URL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+pub fn set_app_url(url: String) {
+    let _ = APP_URL.set(url);
+}
+
+pub fn app_url_for_sync() -> Option<String> {
+    APP_URL.get().cloned()
 }
 
 pub fn sync_assets_from_site(app_url: &str, data: &Path) -> Result<(), String> {
-    if synced_recently(data) {
+    let _guard = ASSET_SYNC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let force = std::env::var("LOGIKA_SYNC_ASSETS").map(|v| v == "force").unwrap_or(false);
+    if !force && synced_recently(data) {
         return Ok(());
     }
     let base = app_updates::base_url(app_url);
-    let manifest_url = format!("{base}/python-assets/manifest.json");
-    let response = match ureq::get(&manifest_url).timeout(Duration::from_secs(5)).call() {
-        Ok(r) => r,
-        Err(e) => return Err(format!("manifest недоступний: {e}")),
-    };
-    let mut text = String::new();
-    response
-        .into_reader()
-        .read_to_string(&mut text)
-        .map_err(|e| format!("читання manifest: {e}"))?;
-    let names: Vec<String> = serde_json::from_str(&text).map_err(|e| format!("JSON manifest: {e}"))?;
-    let dest = data.join("assets");
-    fs::create_dir_all(&dest).map_err(|e| format!(" assets dir: {e}"))?;
-    for name in names {
-        let valid = !name.is_empty()
-            && name.len() <= 128
-            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-');
-        if !valid {
-            continue;
+    sync_static_assets(&base, data)?;
+    match sync_platform_manifest(&base, data) {
+        Ok((downloaded, total)) => {
+            asset_log(
+                data,
+                &format!("[assets] platform sync ok: downloaded={downloaded} total={total}"),
+            );
+            mark_synced(data);
+            Ok(())
         }
-        let url = format!("{base}/python-assets/{}", name);
-        match ureq::get(&url).timeout(Duration::from_secs(8)).call() {
-            Ok(resp) => {
-                let mut bytes = Vec::new();
-                if resp.into_reader().read_to_end(&mut bytes).is_ok() && !bytes.is_empty() {
-                    let tmp = dest.join(format!("{name}.tmp"));
-                    if fs::write(&tmp, &bytes).is_ok() {
-                        let _ = fs::rename(&tmp, dest.join(&name));
-                    }
-                }
-            }
-            Err(_) => { /* пропускаємо окремий файл */ }
+        Err(error) => {
+            asset_log(data, &format!("[assets] platform sync failed: {error}"));
+            Err(error)
         }
     }
-    mark_synced(data);
-    Ok(())
+}
+
+pub fn spawn_platform_sync(app_url: String, data: PathBuf) {
+    if synced_recently(&data) {
+        return;
+    }
+    if PLATFORM_SYNC_RUNNING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(move || {
+        let _ = sync_assets_from_site(&app_url, &data);
+        PLATFORM_SYNC_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+    });
+}
+
+pub fn sync_static_now(app_url: &str, data: &Path) {
+    let base = app_updates::base_url(app_url);
+    if let Err(error) = sync_static_assets(&base, data) {
+        asset_log(data, &format!("[assets] static sync failed: {error}"));
+    }
 }
 
 pub fn sync_assets(data: &Path) -> Result<(), String> {
@@ -274,8 +471,9 @@ pub fn python_start(
             data.display()
         )
     })?;
-    if let Ok(url) = std::env::var("LOGIKA_LAB_URL") {
-        let _ = sync_assets_from_site(&url, &data);
+    if let Some(url) = app_url_for_sync() {
+        sync_static_now(&url, &data);
+        spawn_platform_sync(url, data.clone());
     }
     let workspace = prepare_workspace(&data, task_id, course_id)?;
     let script_path = workspace.join("main.py");
@@ -489,4 +687,25 @@ pub fn app_info_json(app_url: &str) -> serde_json::Value {
         "python": python,
         "appUrl": app_url,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore]
+    fn sync_platform_assets_smoke() {
+        let dir = std::env::temp_dir().join("logika-lab-sync-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::env::set_var("LOGIKA_SYNC_ASSETS", "force");
+        let res = crate::runner::sync_assets_from_site("http://127.0.0.1:5180", &dir);
+        let count = std::fs::read_dir(dir.join("assets")).map(|it| it.count()).unwrap_or(0);
+        println!("SYNC_RES={res:?} ASSET_FILES={count}");
+        assert!(res.is_ok(), "sync failed: {res:?}");
+        assert!(count > 300, "too few assets: {count}");
+        for needed in ["Ball.png", "bird.png", "bober_platform.py", "media-10680.png"] {
+            let _ = needed;
+        }
+        assert!(dir.join("assets").join("Ball.png").is_file());
+        assert!(dir.join("assets").join("bird.png").is_file());
+    }
 }

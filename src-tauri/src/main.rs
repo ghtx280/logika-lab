@@ -2,6 +2,8 @@
 
 mod runner;
 mod runtime;
+#[cfg(target_os = "windows")]
+mod webview2;
 mod updates;
 
 use tauri::{WebviewUrl, WebviewWindowBuilder};
@@ -63,6 +65,14 @@ fn run_script(kind: String, script: String) -> Result<serde_json::Value, String>
 }
 
 fn main() {
+    let initial_url = app_url();
+    runner::set_app_url(initial_url.clone());
+    #[cfg(target_os = "windows")]
+    {
+        if !webview2::ensure_webview2() {
+            std::process::exit(1);
+        }
+    }
     tauri::Builder::default()
         .manage(runner::RunnerState::new())
         .invoke_handler(tauri::generate_handler![
