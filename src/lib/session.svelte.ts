@@ -1,6 +1,7 @@
 import type { SessionData, SessionGroup, SessionUser } from '#lib/types';
 
 const KEY = 'logika-lab-session-v1';
+export const ENTER_AFTER_LOGIN_KEY = 'logika-lab-enter-after-login-v1';
 
 export const session = $state<{
 	current: SessionData | null;

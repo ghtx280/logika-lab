@@ -2,7 +2,7 @@
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { apiFetch } from '#lib/api';
-	import { clearSession, ensureSession, patchSession, saveSession, session } from '#lib/session.svelte';
+	import { ENTER_AFTER_LOGIN_KEY, ensureSession, saveSession } from '#lib/session.svelte';
 	import { getNativeBridge, hasNativeBridge } from '#lib/client/nativePython';
 	import Room3D from '#lib/game/Room3D.svelte';
 	import type { SessionData, SessionGroup } from '#lib/types';
@@ -14,20 +14,13 @@
 	let shake = $state(false);
 	let nativeLabel = $state('');
 	let checking = $state(true);
-	let overlayMounted = $state(true);
 	let fading = $state(false);
-	let entering = $state(false);
 	let loginInput: HTMLInputElement | undefined = $state();
-	let fadeTimer: ReturnType<typeof setTimeout> | null = null;
 	let profiles = $state<SavedProfile[]>([]);
 	let activeProfileLogin = $state<string | null>(null);
 
 	type SavedProfile = { login: string; password: string; name: string };
 	const PROFILES_KEY = 'logika-lab-profiles-v1';
-
-	const user = $derived(session.current?.user ?? null);
-	const groups = $derived(session.current?.groups ?? []);
-	const selectedGroupId = $derived(session.current?.selectedGroupId ?? null);
 
 	type Floater = {
 		text: string;
@@ -188,7 +181,6 @@
 	}
 
 	onDestroy(() => {
-		if (fadeTimer) clearTimeout(fadeTimer);
 		if (motionRaf) cancelAnimationFrame(motionRaf);
 		if (typeof window !== 'undefined') {
 			window.removeEventListener('pointermove', onPointerMove);
@@ -209,6 +201,11 @@
 		}
 		const current = await ensureSession();
 		if (current) {
+			try {
+				sessionStorage.removeItem(ENTER_AFTER_LOGIN_KEY);
+			} catch {
+				/* приватний режим */
+			}
 			await goto('/app', { replace: true });
 			return;
 		}
@@ -223,7 +220,7 @@
 	});
 
 	async function loginWithCredentials(loginValue: string, passwordValue: string) {
-		if (loading || fading || entering) return;
+		if (loading || fading) return;
 		error = '';
 		loading = true;
 		try {
@@ -236,25 +233,28 @@
 			const preferred =
 				nextGroups.find((g) => g.courseName.toLowerCase().includes('python start')) ?? nextGroups[0] ?? null;
 			saveSession({ ...data, selectedGroupId: preferred?.groupId ?? null });
+			try {
+				sessionStorage.setItem(ENTER_AFTER_LOGIN_KEY, '1');
+			} catch {
+				/* приватний режим */
+			}
 			fading = true;
 			if (motionRaf) {
 				cancelAnimationFrame(motionRaf);
 				motionRaf = 0;
 			}
-			fadeTimer = setTimeout(() => {
-				overlayMounted = false;
-				entering = true;
-			}, 480);
+			await goto('/app', { replace: true });
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Не вдалося увійти';
+			fading = false;
 			loading = false;
+			error = err instanceof Error ? err.message : 'Не вдалося увійти';
 			activeProfileLogin = null;
 			triggerShake();
 		}
 	}
 
 	async function submit() {
-		if (loading || fading || entering) return;
+		if (loading || fading) return;
 		error = '';
 		if (!login.trim() || !password) {
 			error = 'Введи логін і пароль';
@@ -266,31 +266,12 @@
 	}
 
 	async function quickLogin(profile: SavedProfile) {
-		if (loading || fading || entering) return;
+		if (loading || fading) return;
 		error = '';
 		login = profile.login;
 		password = profile.password;
 		activeProfileLogin = profile.login;
 		await loginWithCredentials(profile.login, profile.password);
-	}
-
-	async function handleEntered() {
-		entering = false;
-		await goto('/app', { replace: true });
-	}
-
-	function chooseGroup(group: SessionGroup) {
-		patchSession({ selectedGroupId: group.groupId });
-	}
-
-	async function logout() {
-		try {
-			await apiFetch('/api/auth/logout', { method: 'POST' });
-		} catch {
-			/* все одно чистимо локальну сесію */
-		}
-		clearSession();
-		await goto('/login', { replace: true });
 	}
 
 	function triggerShake() {
@@ -305,29 +286,25 @@
 </svelte:head>
 
 {#if checking}
-	<main class="boot" aria-label="Завантаження Logika Lab">
-		<span class="boot-dot">G</span>
-		<span class="boot-name">Logika Lab</span>
+	<main class="fixed inset-0 grid grid-flow-col place-content-center items-center gap-3 bg-[radial-gradient(circle_at_50%_40%,#332743,#1c1626_70%)] font-display font-bold tracking-wide text-[#f5e7d8]" aria-label="Завантаження Logika Lab">
+		<span class="grid h-10 w-10 place-items-center rounded-[14px] bg-[#ffbd73] text-[1.15rem] font-black text-[#5a3824] shadow-[0_4px_0_#d99555]">G</span>
+		<span class="text-[1.1rem]">Logika Lab</span>
 	</main>
 {:else}
-	<main class="door-screen">
+	<main class="fixed inset-0 overflow-hidden bg-[#1c1626] font-sans text-ink-soft">
 		<Room3D
 			entryMode
-			{entering}
-			{user}
-			{groups}
-			{selectedGroupId}
-			onChooseGroup={chooseGroup}
-			onLogout={logout}
-			onEntered={handleEntered}
+			apartment
+			osOpen={true}
 		/>
 
-		{#if overlayMounted}
-			<div class={fading ? 'login-overlay fading' : 'login-overlay'}>
-				<div class="float-layer" bind:this={floatLayerEl} aria-hidden="true">
+			<div
+				class={`absolute inset-0 z-20 flex items-start justify-center overflow-y-auto px-4 py-6 bg-[radial-gradient(circle_at_50%_42%,rgba(16,11,26,0.6),rgba(5,4,11,0.87))] backdrop-blur-[10px] backdrop-saturate-150 backdrop-brightness-[0.72] transition-opacity duration-500 ${fading ? 'pointer-events-none opacity-0' : ''}`}
+			>
+				<div class="pointer-events-none absolute inset-0 z-[1] overflow-hidden" bind:this={floatLayerEl} aria-hidden="true">
 					{#each floaters as item, i (i)}
 						<span
-							class="float-text"
+							class="float-text absolute select-none whitespace-nowrap font-mono font-medium tracking-tight drop-shadow-[0_2px_14px_rgba(12,7,20,0.55)] will-change-transform"
 							style={'left:' +
 								item.x +
 								'%;top:' +
@@ -345,23 +322,32 @@
 					{/each}
 				</div>
 
-				<section class={shake ? 'login-card shake' : 'login-card'} aria-label="Вхід у Logika Lab">
-					<div class="logo-row">
-						<span class="logo">G</span>
-						<span class="brand">Logika Lab</span>
+				<section
+					class={`relative z-[2] my-auto w-[min(470px,100%)] rounded-[28px] border-2 border-[rgba(188,132,96,0.42)] bg-[#fff8ee] px-[clamp(26px,4.5vw,40px)] py-[clamp(26px,4.5vw,40px)] font-sans shadow-[0_28px_80px_rgba(15,9,22,0.55),inset_0_2px_0_rgba(255,255,255,0.9)] ${shake ? 'animate-[shakeCard_0.42s_ease]' : 'animate-[cardIn_0.5s_cubic-bezier(0.2,0.9,0.25,1.08)_both]'}`}
+					aria-label="Вхід у Logika Lab"
+				>
+					<div class="mb-5 flex items-center gap-3">
+						<span class="grid h-[42px] w-[42px] place-items-center rounded-[14px] bg-[#ffbd73] text-[1.25rem] font-black text-[#523321] shadow-[0_3px_0_#d99555]">G</span>
+						<span class="text-base font-extrabold tracking-wide text-[#4a3a31]">Logika Lab</span>
 					</div>
-					<h1>Заходь у свій світ</h1>
-					<p class="lead">Введи логін і пароль Logika — і продовжимо навчання.</p>
+					<h1 class="mb-2.5 mt-0 font-display text-[clamp(1.8rem,4.6vw,2.25rem)] font-bold leading-[1.08] tracking-[-0.04em] text-[#42332b]">
+						Заходь у свій світ
+					</h1>
+					<p class="mb-6 mt-0 text-[0.95rem] font-semibold leading-normal text-[#7d6253]">
+						Введи логін і пароль Logika — і продовжимо навчання.
+					</p>
 
 					<form
+						class="grid gap-3.5"
 						onsubmit={(event) => {
 							event.preventDefault();
 							submit();
 						}}
 					>
-						<label class="field">
-							<span>Логін</span>
+						<label class="grid gap-1.5">
+							<span class="pl-1 text-[0.72rem] font-extrabold uppercase tracking-[0.08em] text-[#8d6d5a]">Логін</span>
 							<input
+								class="box-border h-12 w-full rounded-[14px] border-2 border-[#ead6c2] bg-[#fffdf8] px-4 text-base font-semibold text-[#4a3a31] outline-none transition placeholder:font-medium placeholder:text-[#b39c8a] hover:border-[#e2bd9c] focus:border-[#e39a62] focus:bg-white focus:shadow-[0_0_0_4px_rgba(227,154,98,0.25)] disabled:opacity-65"
 								bind:this={loginInput}
 								type="text"
 								autocomplete="username"
@@ -370,9 +356,10 @@
 								disabled={loading || fading}
 							/>
 						</label>
-						<label class="field">
-							<span>Пароль</span>
+						<label class="grid gap-1.5">
+							<span class="pl-1 text-[0.72rem] font-extrabold uppercase tracking-[0.08em] text-[#8d6d5a]">Пароль</span>
 							<input
+								class="box-border h-12 w-full rounded-[14px] border-2 border-[#ead6c2] bg-[#fffdf8] px-4 text-base font-semibold text-[#4a3a31] outline-none transition placeholder:font-medium placeholder:text-[#b39c8a] hover:border-[#e2bd9c] focus:border-[#e39a62] focus:bg-white focus:shadow-[0_0_0_4px_rgba(227,154,98,0.25)] disabled:opacity-65"
 								type="password"
 								autocomplete="current-password"
 								placeholder="••••••••"
@@ -382,43 +369,51 @@
 						</label>
 
 						{#if error}
-							<p class="error" role="alert">{error}</p>
+							<p class="-mt-0.5 mb-0 rounded-[12px] border-2 border-[#e58e7f] bg-[#ffe6df] px-3.5 py-2.5 text-sm font-bold text-[#8f352b]" role="alert">{error}</p>
 						{/if}
 
-						<button class="submit" type="submit" disabled={loading || fading}>
+						<button
+							class="mt-1 flex h-[52px] w-full items-center justify-center gap-2.5 rounded-[14px] border-0 bg-[#ffbd73] text-[1.03rem] font-extrabold text-[#523321] shadow-[0_4px_0_#d6934d] transition hover:-translate-y-px hover:bg-[#ffca87] active:translate-y-0.5 active:shadow-[0_2px_0_#d6934d] disabled:cursor-default disabled:opacity-80 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-[#6d4a37]"
+							type="submit"
+							disabled={loading || fading}
+						>
 							{#if loading}
-								<span class="spinner" aria-hidden="true"></span>
+								<span class="h-[17px] w-[17px] animate-spin rounded-full border-[2.5px] border-[rgba(82,51,33,0.25)] border-t-[#523321]" aria-hidden="true"></span>
 								<span>Входимо…</span>
 							{:else}
 								<span>Увійти</span>
-								<span class="arrow" aria-hidden="true">→</span>
+								<span class="text-[1.1em] leading-none" aria-hidden="true">→</span>
 							{/if}
 						</button>
 					</form>
 
 					{#if profiles.length > 0}
-						<div class="quick-login" aria-label="Швидкий вхід">
-							<div class="quick-title">
+						<div class="mt-5 border-t border-[rgba(188,132,96,0.24)] pt-4" aria-label="Швидкий вхід">
+							<div class="mb-2.5 flex items-baseline justify-between gap-2 px-0.5 text-[0.72rem] font-extrabold uppercase tracking-[0.08em] text-[#8d6d5a]">
 								<span>Швидкий вхід</span>
-								<span class="quick-hint">без пароля</span>
+								<span class="text-[0.68rem] font-semibold normal-case tracking-normal text-[#aa9383]">без пароля</span>
 							</div>
-							<div class="profile-list">
+							<div class="grid gap-2">
 								{#each profiles as profile, i (profile.login.toLowerCase())}
-									<div class="profile-row">
+									<div class="flex gap-2">
 										<button
 											type="button"
-											class="profile-btn"
+											class="flex min-w-0 flex-1 items-center gap-2.5 rounded-[14px] border-2 border-[#ead6c2] bg-[#fffdf8] py-2 pl-[9px] pr-3 text-left text-[#4a3a31] transition hover:-translate-y-px hover:border-[#e39a62] hover:bg-white active:translate-y-px disabled:cursor-default disabled:opacity-75 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#6d4a37]"
 											onclick={() => quickLogin(profile)}
 											disabled={loading || fading}
 										>
-											<span class={'profile-avatar tone-' + (i % 4)} aria-hidden="true">{profileInitial(profile)}</span>
-											<span class="profile-text">
-												<span class="profile-name">{profile.name}</span>
-												<span class="profile-login">{profile.login}</span>
+											<span
+												class={`grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[11px] text-[0.95rem] font-black text-[#523321] ${
+													['bg-[#ffe1b3]', 'bg-[#cfeee3]', 'bg-[#e6def5]', 'bg-[#ffdcd0]'][i % 4]
+												}`}
+												aria-hidden="true">{profileInitial(profile)}</span>
+											<span class="grid min-w-0 flex-1 gap-px">
+												<span class="truncate text-[0.92rem] font-extrabold leading-tight text-[#42332b]">{profile.name}</span>
+												<span class="truncate text-xs font-semibold text-[#9a8372]">{profile.login}</span>
 											</span>
-											<span class="profile-action" aria-hidden="true">
+											<span class="shrink-0 whitespace-nowrap text-xs font-extrabold text-[#a2674a]" aria-hidden="true">
 												{#if loading && activeProfileLogin === profile.login}
-													<span class="spinner dark" aria-hidden="true"></span>
+													<span class="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#8d6d5a]/30 border-t-[#8d6d5a]" aria-hidden="true"></span>
 												{:else}
 													Увійти →
 												{/if}
@@ -426,7 +421,7 @@
 										</button>
 										<button
 											type="button"
-											class="profile-forget"
+											class="grid w-12 shrink-0 place-items-center rounded-[14px] border-2 border-[#ead6c2] bg-[#fffdf8] text-lg font-extrabold text-[#8d6d5a] transition hover:border-[#e39a62] hover:bg-[#ffe6df] hover:text-[#8f352b] active:translate-y-px disabled:cursor-default disabled:opacity-75 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#6d4a37]"
 											aria-label={'Забути профіль ' + profile.name}
 											title="Забути профіль"
 											onclick={() => forgetProfile(profile.login)}
@@ -441,602 +436,33 @@
 					{/if}
 
 					{#if nativeLabel}
-						<p class="native-label">{nativeLabel}</p>
+						<p class="mb-0 mt-4 text-center text-xs font-extrabold text-[#8d6d5a]">{nativeLabel}</p>
 					{/if}
-					<p class="footnote">Пароль зберігається лише локально на цьому пристрої для швидкого входу.</p>
+					<p class="mb-0 mt-4 text-center text-xs font-semibold leading-relaxed text-[#9a8372]">
+						Пароль зберігається лише локально на цьому пристрої для швидкого входу.
+					</p>
 					{#if !nativeLabel}
-						<div class="download-row">
-							<div class="download-links">
+						<div class="mt-4 border-t border-[rgba(188,132,96,0.24)] pt-4 text-center">
+							<div class="flex flex-wrap justify-center gap-2">
 								<a
-									class="download-link"
+									class="inline-flex min-h-9 items-center rounded-full border-2 border-[#ffbd73] bg-[#ffbd73]/70 px-3 text-xs font-extrabold text-[#523321] no-underline transition hover:-translate-y-px hover:bg-[#ffbd73]"
 									href="https://github.com/ghtx280/logika-lab/releases/latest/download/LogikaLab-linux-x64"
 									rel="noopener noreferrer"
 								>
 									Завантажити для Linux
 								</a>
 								<a
-									class="download-link"
+									class="inline-flex min-h-9 items-center rounded-full border-2 border-[#ffbd73] bg-[#ffbd73]/70 px-3 text-xs font-extrabold text-[#523321] no-underline transition hover:-translate-y-px hover:bg-[#ffbd73]"
 									href="https://github.com/ghtx280/logika-lab/releases/latest/download/LogikaLab-win-x64.exe"
 									rel="noopener noreferrer"
 								>
 									Завантажити для Windows
 								</a>
 							</div>
-							<span class="download-note">Один файл — Python, Tkinter і pygame всередині</span>
+							<span class="mt-2 block text-[0.7rem] font-semibold text-[#9a8372]">Один файл — Python, Tkinter і pygame всередині</span>
 						</div>
 					{/if}
 				</section>
 			</div>
-		{/if}
 	</main>
 {/if}
-
-<style>
-	.boot {
-		position: fixed;
-		inset: 0;
-		display: grid;
-		grid-auto-flow: column;
-		place-items: center;
-		place-content: center;
-		gap: 12px;
-		background: radial-gradient(circle at 50% 40%, #332743, #1c1626 70%);
-		color: #f5e7d8;
-		font-weight: 700;
-		letter-spacing: 0.02em;
-	}
-
-	.boot-dot {
-		display: grid;
-		place-items: center;
-		width: 40px;
-		height: 40px;
-		border-radius: 14px;
-		background: #ffbd73;
-		color: #5a3824;
-		font-size: 1.15rem;
-		font-weight: 900;
-		box-shadow: 0 4px 0 #d99555;
-	}
-
-	.boot-name {
-		font-size: 1.1rem;
-	}
-
-	.door-screen {
-		position: fixed;
-		inset: 0;
-		overflow: hidden;
-		background: #1c1626;
-		color: #4a3a31;
-		font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-	}
-
-	.login-overlay {
-		position: absolute;
-		inset: 0;
-		z-index: 20;
-		display: flex;
-		align-items: flex-start;
-		justify-content: center;
-		overflow: hidden auto;
-		padding: 24px 18px;
-		background: radial-gradient(circle at 50% 42%, rgba(16, 11, 26, 0.6), rgba(5, 4, 11, 0.87));
-		-webkit-backdrop-filter: blur(10px) saturate(1.03) brightness(0.72);
-		backdrop-filter: blur(10px) saturate(1.03) brightness(0.72);
-		transition: opacity 0.45s ease;
-	}
-
-	.login-overlay.fading {
-		opacity: 0;
-		pointer-events: none;
-	}
-
-	.float-layer {
-		position: absolute;
-		inset: 0;
-		z-index: 1;
-		overflow: hidden;
-		pointer-events: none;
-	}
-
-	.float-text {
-		position: absolute;
-		font-family: 'Berkeley Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
-		font-weight: 500;
-		letter-spacing: -0.01em;
-		white-space: nowrap;
-		text-shadow: 0 2px 14px rgba(12, 7, 20, 0.55);
-		user-select: none;
-		will-change: transform;
-	}
-
-	.login-card {
-		position: relative;
-		z-index: 2;
-		flex: 0 0 auto;
-		margin: auto 0;
-		width: min(470px, 100%);
-		padding: clamp(26px, 4.5vw, 40px);
-		border: 2px solid rgba(188, 132, 96, 0.42);
-		border-radius: 28px;
-		background: #fff8ee;
-		box-shadow:
-			0 28px 80px rgba(15, 9, 22, 0.55),
-			inset 0 2px 0 rgba(255, 255, 255, 0.9);
-		animation: cardIn 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.08) both;
-	}
-
-	@keyframes cardIn {
-		from {
-			opacity: 0;
-			transform: translateY(18px) scale(0.97);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0) scale(1);
-		}
-	}
-
-	.shake {
-		animation: shakeCard 0.42s ease;
-	}
-
-	@keyframes shakeCard {
-		20% {
-			transform: translateX(-8px);
-		}
-		40% {
-			transform: translateX(7px);
-		}
-		60% {
-			transform: translateX(-5px);
-		}
-		80% {
-			transform: translateX(4px);
-		}
-	}
-
-	.logo-row {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		margin-bottom: 22px;
-	}
-
-	.logo {
-		display: grid;
-		place-items: center;
-		width: 42px;
-		height: 42px;
-		border-radius: 14px;
-		background: #ffbd73;
-		color: #523321;
-		font-size: 1.25rem;
-		font-weight: 900;
-		box-shadow: 0 3px 0 #d99555;
-	}
-
-	.brand {
-		color: #4a3a31;
-		font-size: 1rem;
-		font-weight: 800;
-		letter-spacing: 0.02em;
-	}
-
-	h1 {
-		margin: 0 0 10px;
-		color: #42332b;
-		font-size: clamp(1.8rem, 4.6vw, 2.25rem);
-		letter-spacing: -0.04em;
-		line-height: 1.08;
-	}
-
-	.lead {
-		margin: 0 0 24px;
-		color: #7d6253;
-		font-size: 0.95rem;
-		line-height: 1.5;
-	}
-
-	form {
-		display: grid;
-		gap: 14px;
-	}
-
-	.field {
-		display: grid;
-		gap: 7px;
-	}
-
-	.field span {
-		padding-left: 4px;
-		color: #8d6d5a;
-		font-size: 0.72rem;
-		font-weight: 800;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-	}
-
-	.field input {
-		box-sizing: border-box;
-		width: 100%;
-		height: 48px;
-		padding: 0 16px;
-		border: 2px solid #ead6c2;
-		border-radius: 14px;
-		background: #fffdf8;
-		color: #4a3a31;
-		font: inherit;
-		font-size: 1rem;
-		font-weight: 600;
-		outline: none;
-		transition:
-			border-color 0.2s ease,
-			box-shadow 0.2s ease,
-			background 0.2s ease;
-	}
-
-	.field input::placeholder {
-		color: #b39c8a;
-		font-weight: 500;
-	}
-
-	.field input:hover:not(:disabled) {
-		border-color: #e2bd9c;
-	}
-
-	.field input:focus-visible {
-		border-color: #e39a62;
-		background: #ffffff;
-		box-shadow: 0 0 0 4px rgba(227, 154, 98, 0.25);
-	}
-
-	.field input:disabled {
-		opacity: 0.65;
-	}
-
-	.field input:-webkit-autofill {
-		-webkit-box-shadow: 0 0 0 1000px #fffdf8 inset;
-		-webkit-text-fill-color: #4a3a31;
-	}
-
-	.error {
-		margin: -2px 0 0;
-		padding: 10px 13px;
-		border: 2px solid #e58e7f;
-		border-radius: 12px;
-		background: #ffe6df;
-		color: #8f352b;
-		font-size: 0.88rem;
-		font-weight: 600;
-	}
-
-	.submit {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 10px;
-		width: 100%;
-		height: 52px;
-		margin-top: 4px;
-		border: 0;
-		border-radius: 14px;
-		background: #ffbf73;
-		color: #523321;
-		font: inherit;
-		font-size: 1.03rem;
-		font-weight: 800;
-		cursor: pointer;
-		box-shadow: 0 4px 0 #d6934d;
-		transition:
-			transform 0.15s ease,
-			background 0.15s ease,
-			box-shadow 0.15s ease;
-	}
-
-	.submit:hover:not(:disabled) {
-		background: #ffca87;
-		transform: translateY(-1px);
-	}
-
-	.submit:active:not(:disabled) {
-		transform: translateY(2px);
-		box-shadow: 0 2px 0 #d6934d;
-	}
-
-	.submit:focus-visible {
-		outline: 3px solid #6d4a37;
-		outline-offset: 3px;
-	}
-
-	.submit:disabled {
-		cursor: default;
-		opacity: 0.82;
-	}
-
-	.arrow {
-		font-size: 1.1em;
-		line-height: 1;
-	}
-
-	.spinner {
-		width: 17px;
-		height: 17px;
-		border: 2.5px solid rgba(82, 51, 33, 0.25);
-		border-top-color: #523321;
-		border-radius: 50%;
-		animation: spin 0.7s linear infinite;
-	}
-
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
-	.quick-login {
-		margin-top: 20px;
-		padding-top: 16px;
-		border-top: 1px solid rgba(188, 132, 96, 0.24);
-	}
-
-	.quick-title {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 8px;
-		margin-bottom: 10px;
-		padding: 0 2px;
-		color: #8d6d5a;
-		font-size: 0.72rem;
-		font-weight: 800;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-	}
-
-	.quick-hint {
-		color: #aa9383;
-		font-size: 0.68rem;
-		font-weight: 600;
-		letter-spacing: 0.02em;
-		text-transform: none;
-	}
-
-	.profile-list {
-		display: grid;
-		gap: 8px;
-	}
-
-	.profile-row {
-		display: flex;
-		gap: 8px;
-	}
-
-	.profile-btn {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		min-width: 0;
-		padding: 8px 12px 8px 9px;
-		border: 2px solid #ead6c2;
-		border-radius: 14px;
-		background: #fffdf8;
-		color: #4a3a31;
-		font: inherit;
-		text-align: left;
-		cursor: pointer;
-		transition:
-			border-color 0.15s ease,
-			background 0.15s ease,
-			transform 0.15s ease;
-	}
-
-	.profile-btn:hover:not(:disabled) {
-		border-color: #e39a62;
-		background: #ffffff;
-		transform: translateY(-1px);
-	}
-
-	.profile-btn:focus-visible {
-		outline: 3px solid #6d4a37;
-		outline-offset: 2px;
-	}
-
-	.profile-btn:disabled {
-		cursor: default;
-		opacity: 0.75;
-	}
-
-	.profile-avatar {
-		display: grid;
-		place-items: center;
-		flex: 0 0 34px;
-		width: 34px;
-		height: 34px;
-		border-radius: 11px;
-		color: #523321;
-		font-size: 0.95rem;
-		font-weight: 900;
-	}
-
-	.profile-avatar.tone-0 {
-		background: #ffe1b3;
-	}
-
-	.profile-avatar.tone-1 {
-		background: #cfeee3;
-	}
-
-	.profile-avatar.tone-2 {
-		background: #e6def5;
-	}
-
-	.profile-avatar.tone-3 {
-		background: #ffdcd0;
-	}
-
-	.profile-text {
-		display: grid;
-		gap: 1px;
-		flex: 1;
-		min-width: 0;
-	}
-
-	.profile-name {
-		overflow: hidden;
-		color: #42332b;
-		font-size: 0.92rem;
-		font-weight: 800;
-		line-height: 1.25;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.profile-login {
-		overflow: hidden;
-		color: #9a8372;
-		font-size: 0.75rem;
-		font-weight: 600;
-		line-height: 1.25;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.profile-action {
-		display: inline-flex;
-		align-items: center;
-		flex: 0 0 auto;
-		color: #a2674a;
-		font-size: 0.76rem;
-		font-weight: 800;
-		white-space: nowrap;
-	}
-
-	.profile-forget {
-		display: grid;
-		place-items: center;
-		flex: 0 0 38px;
-		width: 38px;
-		border: 2px solid #ead6c2;
-		border-radius: 14px;
-		background: #fffdf8;
-		color: #a58c7a;
-		font: inherit;
-		font-size: 1.15rem;
-		font-weight: 700;
-		line-height: 1;
-		cursor: pointer;
-		transition:
-			background 0.15s ease,
-			border-color 0.15s ease,
-			color 0.15s ease;
-	}
-
-	.profile-forget:hover:not(:disabled) {
-		border-color: #e58e7f;
-		background: #ffe6df;
-		color: #8f352b;
-	}
-
-	.profile-forget:focus-visible {
-		outline: 3px solid #6d4a37;
-		outline-offset: 2px;
-	}
-
-	.profile-forget:disabled {
-		cursor: default;
-		opacity: 0.6;
-	}
-
-	.spinner.dark {
-		width: 14px;
-		height: 14px;
-		border: 2.25px solid rgba(162, 103, 74, 0.25);
-		border-top-color: #a2674a;
-		border-radius: 50%;
-		animation: spin 0.7s linear infinite;
-	}
-
-	.native-label {
-		margin: 16px 0 0;
-		color: #8d6d5a;
-		font-size: 0.78rem;
-		font-weight: 600;
-		text-align: center;
-	}
-
-	.footnote {
-		margin: 16px 0 0;
-		color: #947d6c;
-		font-size: 0.78rem;
-		line-height: 1.45;
-		text-align: center;
-	}
-
-	.download-row {
-		display: grid;
-		gap: 6px;
-		margin-top: 16px;
-		padding-top: 14px;
-		border-top: 1px solid rgba(188, 132, 96, 0.24);
-		text-align: center;
-	}
-
-	.download-links {
-		display: flex;
-		justify-content: center;
-		gap: 16px;
-		flex-wrap: wrap;
-	}
-
-	.download-link {
-		color: #8a5d3e;
-		font-size: 0.84rem;
-		font-weight: 700;
-		text-decoration: underline;
-		text-underline-offset: 3px;
-	}
-
-	.download-link:hover {
-		color: #5f3d27;
-	}
-
-	.download-link:focus-visible {
-		outline: 3px solid #6d4a37;
-		outline-offset: 3px;
-		border-radius: 4px;
-	}
-
-	.download-note {
-		color: #9a8372;
-		font-size: 0.75rem;
-	}
-
-	@media (max-width: 900px) {
-		.float-layer {
-			display: none;
-		}
-	}
-
-	@media (max-width: 520px) {
-		.login-overlay {
-			padding: 14px 12px;
-		}
-
-		.login-card {
-			padding: 24px 20px;
-			border-radius: 24px;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.login-card,
-		.shake,
-		.submit,
-		.spinner {
-			animation: none;
-		}
-	}
-</style>

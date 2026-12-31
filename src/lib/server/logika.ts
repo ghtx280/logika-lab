@@ -902,6 +902,68 @@ export async function fetchStudentProgress(studentId: number, courseId: number):
 	return out;
 }
 
+export type StudentLogiksGroup = {
+	groupId: number;
+	groupName: string;
+	courseId: number | null;
+	courseName: string;
+	logiks: number | null;
+	error?: string;
+};
+
+const logiksCache = new Map<number, { at: number; data: { groups: StudentLogiksGroup[]; total: number } }>();
+const LOGIKS_CACHE_MS = 60_000;
+
+/**
+ * Логіки учня по групах із журналу груп (read-only):
+ * GET /groups/{gid}/journal?includeInactive=true → activeStudents/inactiveStudents[].totalBalance.
+ * Джерело підтверджено 2026-12-29 (див. API.md).
+ */
+export async function fetchStudentLogiks(
+	studentId: number,
+	groups: SessionGroup[]
+): Promise<{ groups: StudentLogiksGroup[]; total: number }> {
+	const cached = logiksCache.get(studentId);
+	if (cached && Date.now() - cached.at < LOGIKS_CACHE_MS) return cached.data;
+	const out: StudentLogiksGroup[] = [];
+	let total = 0;
+	const list = Array.isArray(groups) ? groups : [];
+	for (const group of list) {
+		let logiks: number | null = null;
+		let err: string | undefined;
+		try {
+			const journal = (await serviceGet(`/groups/${group.groupId}/journal`, {
+				includeInactive: 'true'
+			})) as Record<string, unknown>;
+			const rows = [
+				...(Array.isArray(journal?.activeStudents) ? (journal.activeStudents as unknown[]) : []),
+				...(Array.isArray(journal?.inactiveStudents) ? (journal.inactiveStudents as unknown[]) : [])
+			];
+			for (const raw of rows) {
+				const row = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+				if (Number(row.studentId) !== studentId) continue;
+				const value = Number(row.totalBalance);
+				if (Number.isFinite(value)) logiks = value;
+				break;
+			}
+		} catch (error) {
+			err = error instanceof Error ? error.message.slice(0, 160) : 'Журнал недоступний';
+		}
+		if (logiks !== null) total += logiks;
+		out.push({
+			groupId: group.groupId,
+			groupName: group.groupName,
+			courseId: group.courseId,
+			courseName: group.courseName,
+			logiks,
+			...(err ? { error: err } : {})
+		});
+	}
+	const data = { groups: out, total };
+	logiksCache.set(studentId, { at: Date.now(), data });
+	return data;
+}
+
 export function extractStudentTaskStatuses(cabinet: unknown): Record<string, string> {
 	const out: Record<string, string> = {};
 	if (!cabinet || typeof cabinet !== 'object') return out;

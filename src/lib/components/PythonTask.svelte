@@ -14,12 +14,14 @@
 		task,
 		initial = null,
 		onPersist = undefined,
-		onDone
+		onDone,
+		testCases = undefined
 	}: {
 		task: ParsedTask;
 		initial?: Record<string, unknown> | null;
 		onPersist?: (answer: Record<string, unknown>) => void;
 		onDone: (status: 'done' | 'review') => void;
+		testCases?: Array<{ data: string; expected: string }>;
 	} = $props();
 
 	// svelte-ignore state_referenced_locally
@@ -36,41 +38,41 @@
 	let editorView: EditorView | null = null;
 
 	const pythonHighlight = HighlightStyle.define([
-		{ tag: [t.keyword, t.modifier, t.operatorKeyword], color: '#c7a2ff' },
-		{ tag: [t.string, t.special(t.string)], color: '#9ad48f' },
-		{ tag: [t.comment, t.lineComment, t.blockComment], color: '#6b7894', fontStyle: 'italic' },
-		{ tag: [t.number, t.bool, t.null], color: '#e8b86d' },
-		{ tag: [t.function(t.variableName), t.definition(t.variableName)], color: '#7fd1ff' },
-		{ tag: [t.className, t.typeName, t.standard(t.variableName)], color: '#6fb8ff' },
-		{ tag: t.propertyName, color: '#9cc4ff' }
+		{ tag: [t.keyword, t.modifier, t.operatorKeyword], color: '#b14b23', fontWeight: '700' },
+		{ tag: [t.string, t.special(t.string)], color: '#2f7f55' },
+		{ tag: [t.comment, t.lineComment, t.blockComment], color: '#a58c7a', fontStyle: 'italic' },
+		{ tag: [t.number, t.bool, t.null], color: '#a2674a' },
+		{ tag: [t.function(t.variableName), t.definition(t.variableName)], color: '#2c5f9e' },
+		{ tag: [t.className, t.typeName, t.standard(t.variableName)], color: '#7a4fa0' },
+		{ tag: t.propertyName, color: '#2c5f9e' }
 	]);
 
 	const editorTheme = EditorView.theme(
 		{
-			'&': { backgroundColor: 'var(--bg)', color: 'var(--text)', fontSize: '0.92rem' },
+			'&': { backgroundColor: '#fffdf8', color: '#4a3a31', fontSize: '0.92rem' },
 			'.cm-content': {
 				fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
 				padding: '14px 0',
-				caretColor: 'var(--text)'
+				caretColor: '#4a3a31'
 			},
 			'.cm-scroller': {
 				fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
 				lineHeight: '1.55'
 			},
 			'.cm-gutters': {
-				backgroundColor: 'var(--bg)',
-				color: '#4f5d7a',
-				borderRight: '1px solid #1c263b'
+				backgroundColor: '#fff2df',
+				color: '#8d6d5a',
+				borderRight: '2px solid #ead6c2'
 			},
-			'.cm-activeLine': { backgroundColor: 'rgba(255, 255, 255, 0.035)' },
-			'.cm-activeLineGutter': { backgroundColor: 'rgba(255, 255, 255, 0.04)' },
+			'.cm-activeLine': { backgroundColor: 'rgba(255, 189, 115, 0.16)' },
+			'.cm-activeLineGutter': { backgroundColor: 'rgba(255, 189, 115, 0.22)' },
 			'&.cm-focused': { outline: 'none' },
 			'.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection': {
-				backgroundColor: 'rgba(111, 184, 255, 0.28) !important'
+				backgroundColor: 'rgba(255, 189, 115, 0.45) !important'
 			},
-			'.cm-cursor': { borderLeftColor: 'var(--text)' }
+			'.cm-cursor': { borderLeftColor: '#4a3a31' }
 		},
-		{ dark: true }
+		{ dark: false }
 	);
 
 	function createEditor() {
@@ -159,25 +161,53 @@
 		return value.replace(/\r\n/g, '\n').replace(/\u00a0/g, ' ').replace(/[ \t]+$/gm, '').trim();
 	}
 
-	async function execute(timeoutMs?: number): Promise<{ stdout: string; stderr: string; stopped: boolean }> {
-		stdout = '';
-		stderr = '';
-		statusText = '';
+	const DATA_START = '# --- ДАНІ (не змінюй ці рядки) ---';
+	const DATA_END = '# --- КІНЕЦЬ ДАНИХ ---';
+
+	function withTestData(userCode: string, data: string): string {
+		const startIdx = userCode.indexOf(DATA_START);
+		const endIdx = userCode.indexOf(DATA_END);
+		let body = userCode;
+		if (startIdx >= 0 && endIdx > startIdx) {
+			body = userCode.slice(0, startIdx) + userCode.slice(endIdx + DATA_END.length);
+		}
+		body = body.replace(/^\s*\n/, '');
+		if (!data.trim()) return body;
+		return `${DATA_START}\n${data.trimEnd()}\n${DATA_END}\n\n${body}`;
+	}
+
+	type ExecuteResult = {
+		stdout: string;
+		stderr: string;
+		stopped: boolean;
+		exitCode: number | null;
+	};
+
+	async function execute(
+		source: string,
+		timeoutMs?: number,
+		live = false
+	): Promise<ExecuteResult> {
 		if (!nativeAvailable) {
 			throw new Error('Python запускається лише в застосунку Logika Lab');
 		}
 		const result = await runNativePython({
-			code,
+			code: source,
 			taskId: task.id,
 			timeoutMs: timeoutMs ?? null,
 			onStdout: (chunk) => {
-				if (!destroyed) stdout += chunk;
+				if (live && !destroyed) stdout += chunk;
 			},
 			onStderr: (chunk) => {
-				if (!destroyed) stderr += chunk;
+				if (live && !destroyed) stderr += chunk;
 			}
 		});
-		return { stdout: result.stdout, stderr: result.stderr, stopped: result.stopped };
+		return {
+			stdout: result.stdout,
+			stderr: result.stderr,
+			stopped: result.stopped,
+			exitCode: result.exitCode
+		};
 	}
 
 	function handleStop() {
@@ -219,9 +249,12 @@
 		if (busy) return;
 		running = true;
 		message = '';
+		stdout = '';
+		stderr = '';
+		statusText = '';
 		onPersist?.({ code });
 		try {
-			const result = await execute();
+			const result = await execute(code, undefined, true);
 			if (result.stopped) {
 				messageKind = 'neutral';
 				message = 'Виконання зупинено.';
@@ -241,10 +274,66 @@
 		if (busy) return;
 		checking = true;
 		message = '';
+		stdout = '';
+		stderr = '';
+		statusText = '';
 		onPersist?.({ code });
 		try {
 			if (resultCheck === 'auto') {
-				const result = await execute(15000);
+				if (testCases && testCases.length > 0) {
+					let passed = 0;
+					let failed: { index: number; stdout: string; stderr: string; runtime: boolean } | null = null;
+					let firstOut: { stdout: string; stderr: string } | null = null;
+					for (let index = 0; index < testCases.length; index++) {
+						if (destroyed) return;
+						statusText = `Тест ${index + 1}/${testCases.length}`;
+						const source = withTestData(code, testCases[index].data);
+						const result = await execute(source, 15000, false);
+						if (result.stopped) {
+							messageKind = 'neutral';
+							message = 'Виконання зупинено.';
+							return;
+						}
+						if (!firstOut) firstOut = { stdout: result.stdout, stderr: result.stderr };
+						const timedOut = result.stderr.includes('[час виконання вичерпано]');
+						const runtime =
+							timedOut ||
+							(result.exitCode !== null && result.exitCode !== 0) ||
+							(result.stderr.trim().length > 0 && result.stdout.trim() === '');
+						const ok =
+							!runtime &&
+							normalizeOutput(result.stdout) === normalizeOutput(testCases[index].expected);
+						if (ok) {
+							passed++;
+							continue;
+						}
+						failed = { index, stdout: result.stdout, stderr: result.stderr, runtime };
+						break;
+					}
+					if (failed) {
+						stdout = failed.stdout;
+						stderr = failed.stderr;
+						messageKind = 'bad';
+						if (failed.runtime) {
+							message = `Помилка виконання на тесті ${failed.index + 1} із ${testCases.length} — подивись у консоль.`;
+						} else if (failed.index === 0) {
+							message = 'Результат не збігається з очікуваним. Спробуй ще раз.';
+						} else {
+							message = `Пройдено ${passed} з ${testCases.length} тестів. На прихованому тесті з іншими даними результат інший — код має працювати для будь-яких значень у блоці ДАНИХ.`;
+						}
+						return;
+					}
+					stdout = firstOut?.stdout ?? '';
+					stderr = firstOut?.stderr ?? '';
+					messageKind = 'ok';
+					message =
+						testCases.length > 1
+							? `Правильно! Усі тести (${testCases.length}) пройдено.`
+							: 'Правильно! Результат збігається з очікуваним.';
+					onDone('done');
+					return;
+				}
+				const result = await execute(code, 15000, false);
 				if (result.stopped) {
 					messageKind = 'neutral';
 					message = 'Виконання зупинено.';
@@ -287,296 +376,102 @@
 
 </script>
 
-<div class="python-task">
-	<div class="editor-shell">
-		<div class="editor-bar">
-			<span class="file-dot" aria-hidden="true"></span>
-			<span class="file-name code-font">main.py</span>
-			<span class="mode-pill">Python</span>
+<div class="grid gap-3.5 font-sans">
+	<div class="overflow-hidden rounded-panel border-2 border-crust bg-paper shadow-card">
+		<div class="flex items-center gap-2 border-b-2 border-crust bg-cream-tint px-3.5 py-2">
+			<span class="mr-7 flex gap-1.5" aria-hidden="true">
+				<span class="h-2.5 w-2.5 rounded-full bg-coral"></span>
+				<span class="h-2.5 w-2.5 rounded-full bg-lemon"></span>
+				<span class="h-2.5 w-2.5 rounded-full bg-mint"></span>
+			</span>
+			<span class="font-mono text-sm font-bold text-cocoa">main.py</span>
+			<span class="ml-auto rounded-full border-2 border-white/60 bg-lavender px-2.5 py-0.5 text-xs font-extrabold text-ink">Python</span>
 		</div>
-		<div class="editor-host" bind:this={editorHost}></div>
+		<div class="bg-paper" bind:this={editorHost}></div>
 	</div>
 
 	{#if !nativeAvailable}
-		<p class="native-hint">
+		<p class="m-0 rounded-control border-2 border-mint-ink/20 bg-mint px-3.5 py-2.5 text-sm font-bold text-mint-ink">
 			Щоб запускати Python-код, відкрий сайт у застосунку <strong>Logika Lab</strong>.
 		</p>
 	{/if}
 
 	{#if nativeAvailable && usesGraphics && busy}
-		<p class="native-hint">▶ Гра відкриється в окремому нативному вікні Python</p>
+		<p class="m-0 rounded-control border-2 border-peach/60 bg-lemon px-3.5 py-2.5 text-sm font-bold text-peach-ink">
+			▶ Гра відкриється в окремому нативному вікні Python
+		</p>
 	{/if}
 
 	{#if nativeAvailable && busy}
-		<form class="stdin-row" onsubmit={submitStdin}>
-			<span class="stdin-label code-font">stdin ›</span>
+		<form class="flex items-center gap-2 rounded-control border-2 border-crust bg-paper p-2" onsubmit={submitStdin}>
+			<span class="whitespace-nowrap font-mono text-sm font-bold text-ink">stdin ›</span>
 			<input
+				class="min-w-0 flex-1 rounded-xl border-2 border-crust bg-cream px-3 py-2 text-sm font-semibold text-ink outline-none focus:border-peach-deep"
 				bind:this={nativeStdinEl}
 				bind:value={nativeStdin}
 				placeholder="Введи відповідь програмі й натисни Enter"
 				autocomplete="off"
 				aria-label="Ввід для програми"
 			/>
-			<button class="btn" type="submit">Надіслати</button>
+			<button class="min-h-9 rounded-control border-2 border-crust bg-paper px-3 text-sm font-extrabold text-ink" type="submit">Надіслати</button>
 		</form>
 	{/if}
 
-	<div class="actions">
-		<button class="btn" onclick={runCode} disabled={busy || !nativeAvailable}>
+	<div class="flex flex-wrap items-center gap-2.5">
+		<button
+			class="inline-flex min-h-10 items-center gap-2 rounded-control border-2 border-crust bg-paper px-4 text-sm font-extrabold text-ink transition hover:border-peach active:translate-y-px disabled:cursor-default disabled:opacity-50"
+			onclick={runCode}
+			disabled={busy || !nativeAvailable}
+		>
 			{running ? statusText || 'Запускаємо…' : '▶ Запустити код'}
 		</button>
-		<button class="btn btn-primary" onclick={check} disabled={busy || !nativeAvailable}>
+		<button
+			class="inline-flex min-h-10 items-center gap-2 rounded-control bg-peach px-4 text-sm font-extrabold text-peach-ink shadow-btn-sm transition hover:bg-peach-light active:translate-y-[2px] active:shadow-none disabled:cursor-default disabled:opacity-45 disabled:shadow-none"
+			onclick={check}
+			disabled={busy || !nativeAvailable}
+		>
 			{checking ? statusText || 'Перевіряємо…' : 'Перевірити'}
 		</button>
 		{#if busy}
-			<button class="btn btn-stop" onclick={handleStop}>■ Зупинити</button>
+			<button
+				class="min-h-10 rounded-control border-2 border-danger-border bg-danger-bg px-4 text-sm font-extrabold text-danger-ink transition hover:brightness-95 active:translate-y-px"
+				onclick={handleStop}
+			>■ Зупинити</button>
 		{/if}
 		{#if expected !== null}
-			<span class="expected-hint">Очікуваний результат є в підзавданнях</span>
+			<span class="text-xs font-semibold text-cocoa">
+				{#if testCases && testCases.length > 1}Перевірка на {testCases.length} наборах даних{:else}Очікуваний результат є в підзавданнях{/if}
+			</span>
 		{/if}
 	</div>
 
 	{#if message}
-		<p class="message {messageKind}" role="status">{message}</p>
+		<p
+			class={`m-0 rounded-control border-2 px-3.5 py-2.5 text-sm font-extrabold ${messageKind === 'ok' ? 'border-mint-ink/20 bg-mint text-mint-ink' : messageKind === 'bad' ? 'border-danger-border bg-danger-bg text-danger-ink' : 'border-crust bg-cream-tint text-ink'}`}
+			role="status"
+		>
+			{message}
+		</p>
 	{/if}
 
-	<div class="terminal">
-		<div class="terminal-head">
+	<div class="overflow-hidden rounded-panel border-2 border-crust bg-cream-tint">
+		<div class="flex items-center justify-between border-b-2 border-crust px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-cocoa">
 			<span>Консоль</span>
 			{#if stdout || stderr}
-				<button class="clear-btn" onclick={() => { stdout = ''; stderr = ''; }}>Очистити</button>
+				<button
+					class="rounded-full border-2 border-crust bg-paper px-2.5 py-0.5 text-[11px] font-extrabold normal-case tracking-normal text-ink transition hover:border-peach"
+					onclick={() => { stdout = ''; stderr = ''; }}
+				>Очистити</button>
 			{/if}
 		</div>
 		{#if stdout || stderr}
-			<pre class="out">{#if stdout}{stdout}{/if}{#if stderr}<span class="err">{stderr}</span>{/if}</pre>
+			<pre class="m-0 min-h-14 overflow-x-auto whitespace-pre-wrap bg-paper px-3.5 py-3 font-mono text-sm leading-relaxed text-ink">{#if stdout}{stdout}{/if}{#if stderr}<span class="text-danger-ink">{stderr}</span>{/if}</pre>
 		{:else}
-			<p class="empty">Натисни «Запустити код», щоб побачити результат тут.</p>
+			<p class="m-0 bg-paper px-3.5 py-3 text-sm font-semibold text-cocoa">Натисни «Запустити код», щоб побачити результат тут.</p>
 		{/if}
 	</div>
 
 	{#if !code.trim()}
-		<p class="empty">Код порожній — напиши розв’язок у редакторі.</p>
+		<p class="m-0 text-xs font-semibold text-cocoa">Код порожній — напиши розв’язок у редакторі.</p>
 	{/if}
 </div>
-
-<style>
-	.python-task {
-		display: grid;
-		gap: 14px;
-	}
-
-	.editor-shell {
-		overflow: hidden;
-		border: 1px solid var(--surface-2);
-		border-radius: 16px;
-		background: var(--bg);
-		box-shadow: inset 0 1px 0 var(--line);
-	}
-
-	.editor-bar {
-		display: flex;
-		align-items: center;
-		gap: 9px;
-		padding: 9px 14px;
-		border-bottom: 1px solid #1c263b;
-		background: var(--bg-2);
-	}
-
-	.file-dot {
-		width: 9px;
-		height: 9px;
-		border-radius: 50%;
-		background: var(--warn);
-		box-shadow: 16px 0 0 var(--good), 32px 0 0 var(--bad);
-		margin-right: 34px;
-	}
-
-	.file-name {
-		font-size: 0.82rem;
-		color: var(--muted);
-	}
-
-	.mode-pill {
-		margin-left: auto;
-		padding: 2px 8px;
-		border-radius: 999px;
-		background: var(--cyan-soft);
-		color: var(--text);
-		font-size: 0.7rem;
-		font-weight: 700;
-	}
-
-	.editor-host {
-		background: var(--bg);
-	}
-
-	.editor-host :global(.cm-editor) {
-		background: var(--bg);
-		color: var(--text);
-		font-size: 0.92rem;
-		max-height: 520px;
-	}
-
-	.editor-host :global(.cm-editor.cm-focused) {
-		outline: none;
-	}
-
-	.editor-host :global(.cm-scroller) {
-		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-		line-height: 1.55;
-	}
-
-	.editor-host :global(.cm-content) {
-		padding: 14px 0;
-		caret-color: var(--text);
-	}
-
-	.editor-host :global(.cm-gutters) {
-		background: var(--bg);
-		color: #4f5d7a;
-		border-right: 1px solid #1c263b;
-	}
-
-	.editor-host :global(.cm-activeLine),
-	.editor-host :global(.cm-activeLineGutter) {
-		background: rgba(255, 255, 255, 0.035);
-	}
-
-	.editor-host :global(.cm-selectionBackground),
-	.editor-host :global(.cm-focused .cm-selectionBackground) {
-		background: rgba(111, 184, 255, 0.28);
-	}
-
-	.actions {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 10px;
-	}
-
-	.expected-hint {
-		color: var(--muted);
-		font-size: 0.8rem;
-	}
-
-	.message {
-		margin: 0;
-		font-size: 0.92rem;
-		font-weight: 600;
-	}
-
-	.message.ok {
-		color: var(--good);
-	}
-
-	.message.bad {
-		color: var(--bad);
-	}
-
-	.message.neutral {
-		color: var(--text);
-	}
-
-	.terminal {
-		overflow: hidden;
-		border: 1px solid #242f48;
-		border-radius: 14px;
-		background: var(--bg-2);
-	}
-
-	.terminal-head {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		padding: 8px 14px;
-		border-bottom: 1px solid #1a2336;
-		color: var(--muted);
-		font-size: 0.76rem;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-	}
-
-	.clear-btn {
-		border: 0;
-		background: transparent;
-		color: var(--muted);
-		font-size: 0.74rem;
-		text-decoration: underline;
-		text-underline-offset: 2px;
-	}
-
-	.clear-btn:hover {
-		color: var(--text);
-	}
-
-	.out {
-		margin: 0;
-		padding: 14px;
-		min-height: 58px;
-		color: var(--text);
-		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-		font-size: 0.88rem;
-		line-height: 1.5;
-		white-space: pre-wrap;
-		overflow-x: auto;
-	}
-
-	.err {
-		color: var(--bad);
-	}
-
-	.empty {
-		margin: 0;
-		padding: 14px;
-		color: var(--muted);
-		font-size: 0.86rem;
-	}
-	.btn-stop {
-		border-color: var(--bad);
-		color: var(--bad);
-	}
-
-	.native-hint {
-		margin: 0;
-		padding: 10px 14px;
-		border: 1px solid var(--accent-border);
-		border-radius: 12px;
-		background: var(--accent-soft);
-		color: var(--text);
-		font-size: 0.9rem;
-	}
-
-	.stdin-row {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 8px 10px;
-		border: 1px solid var(--line);
-		border-radius: 12px;
-		background: var(--surface);
-	}
-
-	.stdin-row input {
-		flex: 1;
-		min-width: 0;
-		padding: 8px 10px;
-		border: 1px solid var(--line);
-		border-radius: 9px;
-		background: var(--bg-2);
-		color: inherit;
-		font: inherit;
-		outline: none;
-	}
-
-	.stdin-row input:focus {
-		border-color: var(--brand);
-	}
-
-	.stdin-label {
-		color: var(--text);
-		font-size: 0.82rem;
-		white-space: nowrap;
-	}
-
-</style>

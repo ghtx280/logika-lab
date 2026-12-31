@@ -24,11 +24,12 @@
 	}
 </script>
 
-<div class="achievement-task">
+<div class="grid gap-3.5 font-sans">
 	{#if googleSlides.length}
-		<div class="slides">
+		<div class="grid gap-3">
 			{#each googleSlides as slide, i (i)}
 				<iframe
+					class="h-[420px] w-full rounded-panel border-2 border-crust bg-white"
 					src={String(slide.url)}
 					title={`Матеріал ${i + 1}`}
 					loading="lazy"
@@ -37,41 +38,17 @@
 			{/each}
 		</div>
 	{:else}
-		<p class="muted">Це довідковий матеріал. Переглянь його та познач як опрацьований.</p>
+		<p class="m-0 text-sm font-semibold text-cocoa">
+			Це довідковий матеріал. Переглянь його та познач як опрацьований.
+		</p>
 	{/if}
-	<div class="actions">
-		<button class="btn btn-primary" onclick={markViewed} disabled={viewed}>
+	<div class="flex gap-2.5">
+		<button
+			class="btn-plush disabled:cursor-default disabled:opacity-50 disabled:shadow-none"
+			onclick={markViewed}
+			disabled={viewed}
+		>
 			{viewed ? 'Опрацьовано ✓' : 'Готово, ознайомився'}
 		</button>
 	</div>
 </div>
-
-<style>
-	.achievement-task {
-		display: grid;
-		gap: 14px;
-	}
-
-	.slides {
-		display: grid;
-		gap: 12px;
-	}
-
-	.slides iframe {
-		width: 100%;
-		height: 420px;
-		border: 1px solid var(--line);
-		border-radius: 14px;
-		background: var(--accent-text);
-	}
-
-	.muted {
-		margin: 0;
-		color: var(--muted);
-	}
-
-	.actions {
-		display: flex;
-		gap: 10px;
-	}
-</style>

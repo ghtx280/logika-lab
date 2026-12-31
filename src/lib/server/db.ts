@@ -69,6 +69,13 @@ const MIGRATIONS = [
 		state_json TEXT NOT NULL,
 		updated_at INTEGER NOT NULL
 	)`,
+	`CREATE TABLE IF NOT EXISTS student_state_history (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		student_id INTEGER NOT NULL,
+		state_json TEXT NOT NULL,
+		updated_at INTEGER NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS idx_student_state_history_student ON student_state_history(student_id, id)`,
 	`CREATE TABLE IF NOT EXISTS inline_media (
 		name TEXT PRIMARY KEY,
 		content_type TEXT NOT NULL,
@@ -386,12 +393,44 @@ export async function getStudentState(
 
 export async function saveStudentState(studentId: number, state: unknown): Promise<{ updatedAt: number }> {
 	const now = Date.now();
+	const json = JSON.stringify(state ?? {});
 	await dbRun(
 		`INSERT INTO student_state (student_id, state_json, updated_at) VALUES (?, ?, ?)
 		 ON CONFLICT(student_id) DO UPDATE SET state_json = excluded.state_json, updated_at = excluded.updated_at`,
-		[studentId, JSON.stringify(state ?? {}), now]
+		[studentId, json, now]
+	);
+	// Історія змін стану учня — щоб можна було відкотити кімнату/інвентар/рослинку.
+	await dbRun(
+		'INSERT INTO student_state_history (student_id, state_json, updated_at) VALUES (?, ?, ?)',
+		[studentId, json, now]
+	);
+	await dbRun(
+		`DELETE FROM student_state_history
+		 WHERE student_id = ? AND id NOT IN (
+		   SELECT id FROM student_state_history WHERE student_id = ? ORDER BY id DESC LIMIT 50
+		 )`,
+		[studentId, studentId]
 	);
 	return { updatedAt: now };
+}
+
+export async function getStudentStateHistory(
+	studentId: number,
+	limit = 20
+): Promise<Array<{ id: number; state: unknown; updatedAt: number }>> {
+	const rows = await dbAll<{ id: number; state_json: string; updated_at: number }>(
+		'SELECT id, state_json, updated_at FROM student_state_history WHERE student_id = ? ORDER BY id DESC LIMIT ?',
+		[studentId, limit]
+	);
+	return rows.map((row) => {
+		let state: unknown = {};
+		try {
+			state = JSON.parse(String(row.state_json));
+		} catch {
+			state = {};
+		}
+		return { id: Number(row.id), state, updatedAt: Number(row.updated_at) };
+	});
 }
 
 export async function saveInlineMedia(name: string, bytes: Uint8Array, contentType: string): Promise<void> {

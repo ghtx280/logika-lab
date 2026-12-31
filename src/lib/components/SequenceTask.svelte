@@ -152,54 +152,72 @@
 	}
 </script>
 
-<div class="seq-task">
+<div class="grid gap-3 font-sans">
 	{#if !items.length}
-		<p class="empty">Не вдалося прочитати елементи завдання.</p>
+		<p class="m-0 text-sm font-semibold text-cocoa">Не вдалося прочитати елементи завдання.</p>
 	{:else if columns.length <= 1}
-		<p class="hint">Розстав елементи у правильному порядку стрілками.</p>
-		<div class="order-list">
+		<p class="m-0 text-xs font-semibold text-cocoa">Розстав елементи у правильному порядку стрілками.</p>
+		<div class="grid gap-2">
 			{#each order as item, index (item.key)}
 				<div
-					class={`seq-row ${checked ? (ok ? 'right-pair' : 'wrong-pair') : ''}`}
+					class={`flex items-center gap-2.5 rounded-control border-2 bg-paper px-3 py-2 text-sm font-bold ${
+						checked ? (ok ? 'border-mint-ink/40 bg-mint text-mint-ink' : 'border-danger-border bg-danger-bg text-danger-ink') : 'border-crust text-ink-soft'
+					}`}
 				>
-					<span class="num">{index + 1}</span>
+					<span class="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-cream-tint text-xs font-extrabold tabular-nums text-cocoa">{index + 1}</span>
 					{#if item.mediaId !== undefined}
-						<img src={`/api/logika/media/${item.mediaId}`} alt="Елемент" />
+						<img class="max-h-16 max-w-24 rounded-lg border-2 border-crust bg-paper object-contain" src={`/api/logika/media/${item.mediaId}`} alt="Елемент" />
 					{:else}
-						<span class="text code-font">{item.text}</span>
+						<span class="min-w-0 flex-1 whitespace-pre-wrap font-mono">{item.text}</span>
 					{/if}
-					<div class="arrows">
-						<button type="button" onclick={() => move(index, -1)} disabled={index === 0} aria-label="Вище">↑</button>
-						<button type="button" onclick={() => move(index, 1)} disabled={index === order.length - 1} aria-label="Нижче">↓</button>
+					<div class="ml-auto flex shrink-0 gap-1.5">
+						<button
+							type="button"
+							class="grid h-8 w-8 place-items-center rounded-lg border-2 border-crust bg-cream-tint text-base font-extrabold text-ink transition hover:border-peach disabled:opacity-35"
+							onclick={() => move(index, -1)}
+							disabled={index === 0}
+							aria-label="Вище"
+						>↑</button>
+						<button
+							type="button"
+							class="grid h-8 w-8 place-items-center rounded-lg border-2 border-crust bg-cream-tint text-base font-extrabold text-ink transition hover:border-peach disabled:opacity-35"
+							onclick={() => move(index, 1)}
+							disabled={index === order.length - 1}
+							aria-label="Нижче"
+						>↓</button>
 					</div>
 				</div>
 			{/each}
 		</div>
 	{:else}
-		<p class="hint">Для кожного елемента вибери колонку, до якої він належить.</p>
-		<div class="sort-grid">
+		<p class="m-0 text-xs font-semibold text-cocoa">Для кожного елемента вибери колонку, до якої він належить.</p>
+		<div class="grid gap-2">
 			{#each order as item (item.key)}
 				<div
-					class={`sort-card ${
+					class={`flex flex-col items-stretch gap-2 rounded-control border-2 bg-paper px-3 py-2.5 text-sm font-bold ${
 						checked
 							? assignment[item.key] === item.columnIndex
-								? 'right-pair'
-								: 'wrong-pair'
-							: ''
+								? 'border-mint-ink/40 bg-mint text-mint-ink'
+								: 'border-danger-border bg-danger-bg text-danger-ink'
+							: 'border-crust text-ink-soft'
 					}`}
 				>
-					<div class="sort-value">
+					<div class="whitespace-pre-wrap">
 						{#if item.mediaId !== undefined}
-							<img src={`/api/logika/media/${item.mediaId}`} alt="Елемент" />
+							<img class="max-h-16 max-w-24 rounded-lg border-2 border-crust bg-paper object-contain" src={`/api/logika/media/${item.mediaId}`} alt="Елемент" />
 						{:else}
 							<span>{item.text}</span>
 						{/if}
 					</div>
-					<div class="col-buttons">
+					<div class="flex flex-wrap gap-1.5">
 						{#each columns as col, ci (ci)}
 							<button
 								type="button"
-								class={assignment[item.key] === ci ? 'active' : ''}
+								class={`rounded-full border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+									assignment[item.key] === ci
+										? 'border-peach bg-lemon text-peach-ink'
+										: 'border-crust bg-paper text-cocoa hover:border-peach/70'
+								}`}
 								onclick={() => assign(item.key, ci)}
 							>
 								{col.name || `Колонка ${ci + 1}`}
@@ -212,161 +230,17 @@
 	{/if}
 
 	{#if items.length}
-		<div class="actions">
-			<button class="btn btn-primary" onclick={check}>Перевірити</button>
+		<div class="flex flex-wrap items-center gap-3.5">
+			<button
+				class="btn-plush"
+				onclick={check}
+			>Перевірити</button>
 			{#if message}
-				<span class={`message ${ok ? 'ok' : ''}`} role="status">{message}</span>
+				<span
+					class={`rounded-control border-2 px-3 py-1.5 text-sm font-extrabold ${ok ? 'border-mint-ink/20 bg-mint text-mint-ink' : 'border-danger-border bg-danger-bg text-danger-ink'}`}
+					role="status"
+				>{message}</span>
 			{/if}
 		</div>
 	{/if}
 </div>
-
-<style>
-	.seq-task {
-		display: grid;
-		gap: 13px;
-	}
-
-	.hint {
-		margin: 0;
-		color: var(--muted);
-		font-size: 0.87rem;
-	}
-
-	.order-list,
-	.sort-grid {
-		display: grid;
-		gap: 9px;
-	}
-
-	.seq-row,
-	.sort-card {
-		display: flex;
-		align-items: center;
-		gap: 11px;
-		padding: 11px 13px;
-		border: 1px solid var(--line);
-		border-radius: 13px;
-		background: var(--surface);
-	}
-
-	.seq-row.right-pair,
-	.sort-card.right-pair {
-		border-color: var(--good);
-		background: var(--good-soft);
-	}
-
-	.seq-row.wrong-pair,
-	.sort-card.wrong-pair {
-		border-color: var(--bad);
-		background: var(--bad-soft);
-	}
-
-	.num {
-		display: grid;
-		place-items: center;
-		flex: none;
-		width: 25px;
-		height: 25px;
-		border-radius: 8px;
-		background: var(--accent-soft);
-		color: var(--text);
-		font-size: 0.75rem;
-		font-weight: 800;
-	}
-
-	.text {
-		flex: 1;
-		font-size: 0.88rem;
-		line-height: 1.4;
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-	}
-
-	img {
-		max-width: 100px;
-		max-height: 60px;
-		border-radius: 8px;
-		object-fit: contain;
-	}
-
-	.arrows {
-		display: flex;
-		gap: 6px;
-		margin-left: auto;
-	}
-
-	.arrows button {
-		width: 32px;
-		height: 32px;
-		border: 1px solid var(--line);
-		border-radius: 9px;
-		background: var(--surface);
-		font-weight: 800;
-	}
-
-	.arrows button:hover:not(:disabled) {
-		border-color: var(--brand);
-		background: var(--accent-soft);
-	}
-
-	.arrows button:disabled {
-		opacity: 0.3;
-	}
-
-	.sort-card {
-		flex-direction: column;
-		align-items: stretch;
-	}
-
-	.sort-value {
-		font-size: 0.9rem;
-		line-height: 1.4;
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-	}
-
-	.col-buttons {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 7px;
-	}
-
-	.col-buttons button {
-		padding: 6px 11px;
-		border: 1px solid #2d3b5b;
-		border-radius: 999px;
-		background: var(--surface);
-		color: var(--muted);
-		font-size: 0.78rem;
-		font-weight: 700;
-	}
-
-	.col-buttons button.active {
-		border-color: var(--accent-border);
-		background: var(--accent-soft);
-		color: var(--text);
-	}
-
-	.actions {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 12px;
-	}
-
-	.message {
-		color: var(--bad);
-		font-weight: 600;
-		font-size: 0.92rem;
-	}
-
-	.message.ok {
-		color: var(--good);
-	}
-
-	.empty {
-		margin: 0;
-		color: var(--muted);
-	}
-</style>

@@ -127,65 +127,82 @@
 	}
 </script>
 
-<div class="match-task">
+<div class="grid gap-3.5 font-sans">
 	{#if !pairs.length}
-		<p class="empty">Не вдалося прочитати пари для цього завдання.</p>
+		<p class="m-0 text-sm font-semibold text-cocoa">Не вдалося прочитати пари для цього завдання.</p>
 	{:else}
-		<p class="hint">
+		<p class="m-0 text-xs font-semibold text-cocoa">
 			Натисни на лівий елемент, а потім на відповідний правий. Можна перепризначати.
 		</p>
-		<div class="columns">
-			<div class="column">
-				<h3>Що це?</h3>
+		<div class="grid grid-cols-2 gap-3.5 max-sm:grid-cols-1">
+			<div class="grid content-start gap-2.5">
+				<h3 class="m-0 mb-0.5 text-xs font-extrabold uppercase tracking-wider text-cocoa">Що це?</h3>
 				{#each pairs as pair, i (i)}
 					<button
 						type="button"
-						class={`item ${selected === i ? 'active' : ''} ${matches[i] !== undefined ? 'linked' : ''} ${
-							checked ? (matches[i] === i ? 'right-pair' : 'wrong-pair') : ''
+						class={`flex min-h-12 items-center gap-2.5 rounded-control border-2 bg-paper px-3 py-2.5 text-left text-sm font-bold leading-snug transition active:translate-y-px ${
+							checked
+								? matches[i] === i
+									? 'border-mint-ink/40 bg-mint text-mint-ink'
+									: 'border-danger-border bg-danger-bg text-danger-ink'
+								: selected === i
+									? 'border-peach bg-lemon text-peach-ink'
+									: matches[i] !== undefined
+										? 'border-peach/60 bg-lemon/30 text-ink'
+										: 'border-crust text-ink-soft hover:border-peach/70'
 						}`}
 						onclick={() => pickLeft(i)}
 					>
-						<span class="badge">{i + 1}</span>
+						<span class="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-cream-tint text-xs font-extrabold text-cocoa">{i + 1}</span>
 						{#if pair.left.kind === 'image' && pair.left.mediaId !== undefined}
-							<img src={`/api/logika/media/${pair.left.mediaId}`} alt="Елемент завдання" />
+							<img class="max-h-14 max-w-24 rounded-lg border-2 border-crust bg-paper object-contain" src={`/api/logika/media/${pair.left.mediaId}`} alt="Елемент завдання" />
 						{:else}
-							<span class="item-text">{pair.left.text}</span>
+							<span class="min-w-0 flex-1 whitespace-pre-wrap">{pair.left.text}</span>
 						{/if}
 						{#if leftLabel(i)}
-							<span class="to-badge">→ {leftLabel(i)}</span>
+							<span class="shrink-0 rounded-lg bg-peach px-1.5 py-0.5 text-[11px] font-extrabold text-peach-ink">→ {leftLabel(i)}</span>
 						{/if}
 					</button>
 				{/each}
 			</div>
-			<div class="column">
-				<h3>Відповідник</h3>
+			<div class="grid content-start gap-2.5">
+				<h3 class="m-0 mb-0.5 text-xs font-extrabold uppercase tracking-wider text-cocoa">Відповідник</h3>
 				{#each rightOrder as ri, slot (ri)}
 					<button
 						type="button"
-						class={`item right ${assignedLeftFor(ri) !== null ? 'filled' : ''} ${
-							checked ? (assignedLeftFor(ri) === ri ? 'right-pair' : 'wrong-pair') : ''
+						class={`flex min-h-12 items-center gap-2.5 rounded-control border-2 bg-paper px-3 py-2.5 text-left text-sm font-bold leading-snug transition active:translate-y-px disabled:cursor-default ${
+							checked
+								? assignedLeftFor(ri) === ri
+									? 'border-mint-ink/40 bg-mint text-mint-ink'
+									: 'border-danger-border bg-danger-bg text-danger-ink'
+								: assignedLeftFor(ri) !== null
+									? 'border-peach/60 bg-lemon/30 text-ink'
+									: 'border-crust text-ink-soft hover:border-peach/70'
 						}`}
 						onclick={() => pickRight(ri)}
 						disabled={selected === null}
 					>
-						<span class="badge alt">{String.fromCharCode(65 + slot)}</span>
+						<span class="grid h-6 w-6 shrink-0 place-items-center rounded-lg border-2 border-crust bg-paper text-xs font-extrabold text-cocoa">{String.fromCharCode(65 + slot)}</span>
 						{#if pairs[ri].right.kind === 'image' && pairs[ri].right.mediaId !== undefined}
-							<img src={`/api/logika/media/${pairs[ri].right.mediaId}`} alt="Варіант відповіді" />
+							<img class="max-h-14 max-w-24 rounded-lg border-2 border-crust bg-paper object-contain" src={`/api/logika/media/${pairs[ri].right.mediaId}`} alt="Варіант відповіді" />
 						{:else}
-							<span class="item-text">{pairs[ri].right.text}</span>
+							<span class="min-w-0 flex-1 whitespace-pre-wrap">{pairs[ri].right.text}</span>
 						{/if}
 						{#if assignedLeftFor(ri) !== null}
-							<span class="assigned">№{(assignedLeftFor(ri) ?? 0) + 1}</span>
+							<span class="shrink-0 rounded-lg bg-mint px-1.5 py-0.5 text-[11px] font-extrabold text-mint-ink">№{(assignedLeftFor(ri) ?? 0) + 1}</span>
 						{/if}
 					</button>
 				{/each}
 			</div>
 		</div>
 
-		<div class="actions">
-			<button class="btn btn-primary" onclick={check}>Перевірити</button>
+		<div class="flex flex-wrap items-center gap-3.5">
 			<button
-				class="btn ghost"
+				class="btn-plush"
+				onclick={check}
+			>Перевірити</button>
+			<button
+				class="inline-flex min-h-10 items-center rounded-control border-2 border-crust bg-paper px-4 text-sm font-extrabold text-ink transition hover:border-peach active:translate-y-px"
 				type="button"
 				onclick={() => {
 					matches = {};
@@ -194,180 +211,13 @@
 					checked = false;
 					message = '';
 				}}
-				>Скинути</button
-			>
+			>Скинути</button>
 			{#if message}
-				<span class={`message ${ok ? 'ok' : ''}`} role="status">{message}</span>
+				<span
+					class={`rounded-control border-2 px-3 py-1.5 text-sm font-extrabold ${ok ? 'border-mint-ink/20 bg-mint text-mint-ink' : 'border-danger-border bg-danger-bg text-danger-ink'}`}
+					role="status"
+				>{message}</span>
 			{/if}
 		</div>
 	{/if}
 </div>
-
-<style>
-	.match-task {
-		display: grid;
-		gap: 14px;
-	}
-
-	.hint {
-		margin: 0;
-		color: var(--muted);
-		font-size: 0.87rem;
-	}
-
-	.columns {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 14px;
-	}
-
-	.column {
-		display: grid;
-		align-content: start;
-		gap: 9px;
-	}
-
-	.column h3 {
-		margin: 0 0 3px;
-		font-size: 0.78rem;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--muted);
-	}
-
-	.item {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		min-height: 58px;
-		padding: 11px 13px;
-		border: 1px solid var(--line);
-		border-radius: 13px;
-		background: var(--surface);
-		text-align: left;
-		transition:
-			transform 0.14s ease,
-			border-color 0.14s ease,
-			background 0.14s ease,
-			opacity 0.14s ease;
-	}
-
-	.item:hover:not(:disabled) {
-		transform: translateY(-1px);
-		border-color: var(--accent-border);
-		background: var(--surface);
-	}
-
-	.item:disabled {
-		cursor: default;
-		opacity: 0.75;
-	}
-
-	.item.active {
-		border-color: var(--brand);
-		background: var(--accent-soft);
-		box-shadow: 0 0 0 2px var(--accent-soft);
-	}
-
-	.item.linked:not(.right) {
-		border-color: var(--cyan-soft);
-	}
-
-	.item.filled {
-		border-color: var(--cyan-soft);
-		background: var(--cyan-soft);
-	}
-
-	.item.right-pair {
-		border-color: var(--good) !important;
-		background: var(--good-soft) !important;
-	}
-
-	.item.wrong-pair {
-		border-color: var(--bad) !important;
-		background: var(--bad-soft) !important;
-	}
-
-	.badge {
-		display: grid;
-		place-items: center;
-		flex: none;
-		width: 25px;
-		height: 25px;
-		border-radius: 8px;
-		background: var(--accent-soft);
-		color: var(--text);
-		font-size: 0.75rem;
-		font-weight: 800;
-	}
-
-	.badge.alt {
-		background: var(--cyan-soft);
-		color: var(--text);
-	}
-
-	.item img {
-		max-width: 76px;
-		max-height: 52px;
-		border-radius: 7px;
-		object-fit: contain;
-		background: var(--bg-2);
-	}
-
-	.item-text {
-		flex: 1;
-		font-size: 0.9rem;
-		line-height: 1.35;
-		white-space: pre-wrap;
-	overflow-wrap: anywhere;
-	}
-
-	.to-badge,
-	.assigned {
-		flex: none;
-		padding: 3px 7px;
-		border-radius: 7px;
-		background: var(--accent-soft);
-		color: var(--text);
-		font-size: 0.72rem;
-		font-weight: 800;
-	}
-
-	.assigned {
-		background: var(--cyan-soft);
-		color: var(--text);
-	}
-
-	.actions {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 10px;
-	}
-
-	.ghost {
-		background: transparent;
-		border: 1px solid var(--line);
-	}
-
-	.message {
-		color: var(--bad);
-		font-weight: 600;
-		font-size: 0.92rem;
-	}
-
-	.message.ok {
-		color: var(--good);
-	}
-
-	.empty {
-		margin: 0;
-		color: var(--muted);
-	}
-
-	@media (max-width: 640px) {
-		.columns {
-			grid-template-columns: 1fr;
-		}
-	}
-</style>

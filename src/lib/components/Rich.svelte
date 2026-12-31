@@ -21,84 +21,8 @@
 </script>
 
 {#if html}
-	<div class="rich" {@attach externalLinks}>{@html html}</div>
+	<div
+		class="break-words text-[0.98rem] leading-relaxed text-ink-soft [&_a]:font-bold [&_a]:text-peach-shadow [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded-md [&_code]:bg-lemon [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em] [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:font-display [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-ink [&_h3]:mb-1.5 [&_h3]:mt-3.5 [&_h3]:font-display [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-ink [&_img]:my-2 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-xl [&_img]:border-2 [&_img]:border-crust [&_li]:my-1 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mb-3 [&_p:last-child]:mb-0 [&_pre]:my-2.5 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre-wrap [&_pre]:rounded-xl [&_pre]:border-2 [&_pre]:border-crust [&_pre]:bg-cream-tint [&_pre]:px-3.5 [&_pre]:py-3 [&_pre]:font-mono [&_pre]:text-sm [&_pre]:leading-relaxed [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_strong]:font-extrabold [&_strong]:text-ink [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6"
+		{@attach externalLinks}
+	>{@html html}</div>
 {/if}
-
-<style>
-	.rich {
-		color: var(--text);
-		line-height: 1.6;
-		font-size: 0.98rem;
-		overflow-wrap: anywhere;
-	}
-
-	.rich :global(p) {
-		margin: 0 0 0.75em;
-	}
-
-	.rich :global(p:last-child) {
-		margin-bottom: 0;
-	}
-
-	.rich :global(h2),
-	.rich :global(h3) {
-		margin: 0.9em 0 0.45em;
-		color: var(--text);
-		font-size: 1.05rem;
-	}
-
-	.rich :global(pre) {
-		margin: 0.7em 0;
-		padding: 12px 14px;
-		border-radius: 12px;
-		background: var(--bg-2);
-		border: 1px solid #24304a;
-		overflow-x: auto;
-		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-		font-size: 0.88rem;
-		line-height: 1.5;
-		white-space: pre-wrap;
-	}
-
-	.rich :global(code) {
-		padding: 1px 5px;
-		border-radius: 5px;
-		background: var(--accent-soft);
-		color: var(--text);
-		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-		font-size: 0.9em;
-	}
-
-	.rich :global(pre code) {
-		padding: 0;
-		background: transparent;
-	}
-
-	.rich :global(img) {
-		max-width: 100%;
-		height: auto;
-		border-radius: 12px;
-		border: 1px solid var(--line);
-		margin: 8px 0;
-	}
-
-	.rich :global(a) {
-		color: var(--text);
-		text-decoration: underline;
-		text-underline-offset: 2px;
-	}
-
-	.rich :global(ul),
-	.rich :global(ol) {
-		margin: 0.5em 0;
-		padding-left: 1.35em;
-	}
-
-	.rich :global(li) {
-		margin: 0.25em 0;
-	}
-
-	.rich :global(strong) {
-		color: var(--accent-text);
-	}
-</style>

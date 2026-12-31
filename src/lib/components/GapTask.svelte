@@ -84,106 +84,27 @@
 	}
 </script>
 
-<div class="gap-task">
-	<div class={`gap-editor ${count === 0 ? 'hidden' : ''}`} bind:this={container}></div>
+<div class="grid gap-4 font-sans">
+	<div
+		class={`overflow-x-auto rounded-panel border-2 border-crust bg-paper px-4 py-4 font-mono text-[0.94rem] leading-loose [&_p]:mb-1 [&_p]:whitespace-pre-wrap [&_p:last-child]:mb-0 [&_.gap-input]:mx-1 [&_.gap-input]:inline-block [&_.gap-input]:h-8 [&_.gap-input]:min-w-[76px] [&_.gap-input]:max-w-[240px] [&_.gap-input]:rounded-lg [&_.gap-input]:border-2 [&_.gap-input]:border-crust [&_.gap-input]:bg-cream [&_.gap-input]:px-2 [&_.gap-input]:font-mono [&_.gap-input]:text-sm [&_.gap-input]:font-bold [&_.gap-input]:text-ink [&_.gap-input]:outline-none [&_.gap-input:focus]:border-peach-deep [&_.gap-input.wrong]:border-danger-border [&_.gap-input.wrong]:bg-danger-bg [&_.gap-input.right]:border-mint-ink/50 [&_.gap-input.right]:bg-mint ${count === 0 ? 'hidden' : ''}`}
+		bind:this={container}
+	></div>
 	{#if count === 0}
-		<p class="empty">Не вдалося прочитати завдання з пропусками.</p>
+		<p class="m-0 text-sm font-semibold text-cocoa">Не вдалося прочитати завдання з пропусками.</p>
 	{/if}
 
 	{#if count > 0}
-		<div class="actions">
-			<button class="btn btn-primary" onclick={check}>Перевірити</button>
+		<div class="flex flex-wrap items-center gap-3.5">
+			<button
+				class="btn-plush"
+				onclick={check}
+			>Перевірити</button>
 			{#if message}
-				<span class={`message ${ok ? 'ok' : ''}`} role="status">{message}</span>
+				<span
+					class={`rounded-control border-2 px-3 py-1.5 text-sm font-extrabold ${ok ? 'border-mint-ink/20 bg-mint text-mint-ink' : 'border-danger-border bg-danger-bg text-danger-ink'}`}
+					role="status"
+				>{message}</span>
 			{/if}
 		</div>
 	{/if}
 </div>
-
-<style>
-	.gap-task {
-		display: grid;
-		gap: 16px;
-	}
-
-	.hidden {
-		display: none;
-	}
-
-	.gap-editor {
-		padding: 16px 18px;
-		border: 1px solid var(--line);
-		border-radius: 14px;
-		background: var(--bg-2);
-		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-		font-size: 0.94rem;
-		line-height: 1.8;
-		overflow-x: auto;
-	}
-
-	.gap-editor :global(p) {
-		margin: 0 0 0.35em;
-		white-space: pre-wrap;
-	}
-
-	.gap-editor :global(p:last-child) {
-		margin-bottom: 0;
-	}
-
-	.gap-editor :global(.gap-input) {
-		display: inline-block;
-		min-width: 76px;
-		max-width: 240px;
-		height: 30px;
-		margin: 0 4px;
-		padding: 0 9px;
-		border: 1.5px solid #3a4767;
-		border-radius: 8px;
-		background: var(--bg-2);
-		color: var(--warn);
-		font: inherit;
-		font-size: 0.92rem;
-		outline: none;
-		vertical-align: baseline;
-		transition:
-			border-color 0.15s ease,
-			box-shadow 0.15s ease;
-	}
-
-	.gap-editor :global(.gap-input:focus) {
-		border-color: var(--brand);
-		box-shadow: 0 0 0 3px var(--accent-soft);
-	}
-
-	.gap-editor :global(.gap-input.wrong) {
-		border-color: var(--bad);
-		background: var(--bad-soft);
-	}
-
-	.gap-editor :global(.gap-input.right) {
-		border-color: var(--good);
-		background: var(--good-soft);
-	}
-
-	.actions {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 14px;
-	}
-
-	.message {
-		color: var(--bad);
-		font-weight: 600;
-		font-size: 0.92rem;
-	}
-
-	.message.ok {
-		color: var(--good);
-	}
-
-	.empty {
-		margin: 0;
-		color: var(--muted);
-	}
-</style>

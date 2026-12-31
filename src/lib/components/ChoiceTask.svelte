@@ -103,32 +103,42 @@
 	}
 </script>
 
-<div class="choice-task">
+<div class="grid gap-4 font-sans">
 	{#each questions as q, qi (qi)}
-		<section class="question">
+		<section class="grid gap-2.5">
 			{#if q.title}
-				<h3>{q.title}</h3>
+				<h3 class="m-0 font-display text-lg font-bold leading-snug text-ink">{q.title}</h3>
 			{/if}
 			{#if q.question}
-				<p class="q-text">{q.question}</p>
+				<p class="m-0 text-sm font-semibold leading-relaxed text-ink-soft">{q.question}</p>
 			{/if}
-			<div class="answers">
+			<div class="grid gap-2">
 				{#each q.answerList ?? [] as answer, ai (answer.id)}
 					<button
 						type="button"
-						class={`answer ${stateClass(qi, answer.id)} ${(selected[qi] ?? []).includes(answer.id) ? 'selected' : ''}`}
+						class={`flex w-full items-start gap-3 rounded-control border-2 px-4 py-3 text-left text-sm font-bold leading-snug transition active:translate-y-px ${
+							stateClass(qi, answer.id) === 'correct'
+								? 'border-mint-ink/30 bg-mint text-mint-ink'
+								: stateClass(qi, answer.id) === 'wrong'
+									? 'border-danger-border bg-danger-bg text-danger-ink'
+									: stateClass(qi, answer.id) === 'missed'
+										? 'border-dashed border-mint-ink/40 bg-mint/40 text-ink'
+										: (selected[qi] ?? []).includes(answer.id)
+											? 'border-peach bg-lemon text-peach-ink'
+											: 'border-crust bg-paper text-ink-soft hover:border-peach hover:bg-cream-tint'
+						}`}
 						onclick={() => toggle(qi, answer.id, isMultipleQuestion(q))}
 						aria-pressed={(selected[qi] ?? []).includes(answer.id)}
 					>
-						<span class="marker" aria-hidden="true">{isMultipleQuestion(q) ? '☐' : '○'}</span>
+						<span class="shrink-0 text-base font-extrabold text-peach-shadow" aria-hidden="true">{isMultipleQuestion(q) ? ((selected[qi] ?? []).includes(answer.id) ? '☑' : '☐') : (selected[qi] ?? []).includes(answer.id) ? '●' : '○'}</span>
 						{#if answerMediaId(answer) !== null}
 							<img
-								class="answer-image"
+								class="block max-h-60 max-w-full rounded-xl border-2 border-crust bg-paper object-contain"
 								src={`/api/logika/media/${answerMediaId(answer)}`}
 								alt={answer.text || `Варіант відповіді ${ai + 1}`}
 							/>
 						{:else}
-							<span class="answer-text">{answer.text}</span>
+							<span class="min-w-0 whitespace-pre-wrap break-words">{answer.text}</span>
 						{/if}
 					</button>
 				{/each}
@@ -137,134 +147,20 @@
 	{/each}
 
 	{#if !questions.length}
-		<p class="empty">У цьому завданні немає питань для вибору.</p>
+		<p class="m-0 text-sm font-semibold text-cocoa">У цьому завданні немає питань для вибору.</p>
 	{/if}
 
-	<div class="actions">
-		<button class="btn btn-primary" onclick={check} disabled={!questions.length}>Перевірити</button>
+	<div class="flex flex-wrap items-center gap-3.5">
+		<button
+			class="btn-plush"
+			onclick={check}
+			disabled={!questions.length}
+		>Перевірити</button>
 		{#if message}
-			<span class={`message ${checked && message.startsWith('Правильно') ? 'ok' : ''}`} role="status">{message}</span>
+			<span
+				class={`rounded-control border-2 px-3 py-1.5 text-sm font-extrabold ${checked && message.startsWith('Правильно') ? 'border-mint-ink/20 bg-mint text-mint-ink' : 'border-danger-border bg-danger-bg text-danger-ink'}`}
+				role="status"
+			>{message}</span>
 		{/if}
 	</div>
 </div>
-
-<style>
-	.choice-task {
-		display: grid;
-		gap: 18px;
-	}
-
-	.question {
-		display: grid;
-		gap: 10px;
-	}
-
-	.question h3 {
-		margin: 0;
-		font-size: 1.06rem;
-		line-height: 1.4;
-	}
-
-	.q-text {
-		margin: 0;
-		color: var(--text);
-	}
-
-	.answers {
-		display: grid;
-		gap: 9px;
-	}
-
-	.answer {
-		display: flex;
-		align-items: flex-start;
-		gap: 12px;
-		width: 100%;
-		padding: 14px 16px;
-		border: 1px solid var(--line);
-		border-radius: 14px;
-		background: var(--surface);
-		text-align: left;
-		line-height: 1.4;
-		transition:
-			transform 0.14s ease,
-			border-color 0.14s ease,
-			background 0.14s ease,
-			box-shadow 0.14s ease;
-	}
-
-	.answer:hover {
-		transform: translateX(3px);
-		border-color: var(--accent-border);
-		background: var(--surface);
-	}
-
-	.answer.selected {
-		border-color: var(--accent-border);
-		background: var(--accent-soft);
-		box-shadow: 0 0 0 1px var(--accent-soft);
-	}
-
-	.answer.correct {
-		border-color: var(--good-soft);
-		background: var(--good-soft);
-	}
-
-	.answer.wrong {
-		border-color: var(--bad);
-		background: var(--bad-soft);
-	}
-
-	.answer.missed {
-		border-style: dashed;
-		border-color: var(--good-soft);
-	}
-
-	.marker {
-		flex: none;
-		color: var(--muted);
-		font-size: 1rem;
-		line-height: 1.35;
-	}
-
-	.answer.selected .marker {
-		color: var(--text);
-	}
-
-	.answer-text {
-		font-weight: 550;
-		white-space: pre-wrap;
-	}
-
-	.answer-image {
-		display: block;
-		max-width: min(100%, 420px);
-		max-height: 240px;
-		object-fit: contain;
-		border: 1px solid var(--line);
-		border-radius: 10px;
-		background: var(--bg-2);
-	}
-
-	.actions {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 14px;
-	}
-
-	.message {
-		color: var(--bad);
-		font-size: 0.92rem;
-		font-weight: 600;
-	}
-
-	.message.ok {
-		color: var(--good);
-	}
-
-	.empty {
-		margin: 0;
-		color: var(--muted);
-	}
-</style>

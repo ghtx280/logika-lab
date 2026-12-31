@@ -13,34 +13,7 @@
 	<title>Logika Lab</title>
 </svelte:head>
 
-<main class="boot">
-	<div class="orb"></div>
-	<p>Завантаження…</p>
+<main class="grid min-h-screen place-content-center justify-items-center gap-4 bg-cream font-sans text-cocoa">
+	<div class="h-14 w-14 animate-pulse rounded-full border-4 border-white/70 bg-peach shadow-btn-sm" aria-hidden="true"></div>
+	<p class="m-0 text-sm font-extrabold">Завантаження…</p>
 </main>
-
-<style>
-	.boot {
-		display: grid;
-		place-content: center;
-		justify-items: center;
-		gap: 18px;
-		min-height: 100vh;
-		color: var(--muted);
-	}
-
-	.orb {
-		width: 54px;
-		height: 54px;
-		border-radius: 50%;
-		background: radial-gradient(circle at 35% 30%, var(--text), var(--brand) 55%, var(--surface-2));
-		box-shadow: none;
-		animation: pulse 1.2s ease-in-out infinite alternate;
-	}
-
-	@keyframes pulse {
-		to {
-			transform: scale(1.12);
-			filter: brightness(1.18);
-		}
-	}
-</style>

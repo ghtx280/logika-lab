@@ -61,58 +61,60 @@
 	};
 </script>
 
-<article class="task-player">
-	<header class="task-head">
-		<div>
-			<p class="task-type">{labels[task.mechanicType] ?? task.mechanicType}</p>
-			<h1>{title}</h1>
+<article class="grid gap-4 font-sans">
+	<header class="flex items-start justify-between gap-4">
+		<div class="min-w-0">
+			<p class="mb-1.5 mt-0 text-xs font-extrabold uppercase tracking-widest text-peach-shadow">
+				{labels[task.mechanicType] ?? task.mechanicType}
+			</p>
+			<h1 class="m-0 font-display text-2xl font-bold leading-tight text-ink sm:text-3xl">{title}</h1>
 			{#if task.name && task.name !== title}
-				<p class="task-name">{task.name}</p>
+				<p class="mb-0 mt-1.5 text-sm font-semibold text-cocoa">{task.name}</p>
 			{/if}
 		</div>
 		{#if status === 'done'}
-			<span class="status done">Виконано ✓</span>
+			<span class="shrink-0 whitespace-nowrap rounded-full border-2 border-mint-ink/20 bg-mint px-3 py-1.5 text-xs font-extrabold text-mint-ink">Виконано ✓</span>
 		{:else if status === 'review'}
-			<span class="status review">На перевірці</span>
+			<span class="shrink-0 whitespace-nowrap rounded-full border-2 border-peach/70 bg-lemon px-3 py-1.5 text-xs font-extrabold text-peach-ink">На перевірці</span>
 		{:else if status === 'failed'}
-			<span class="status failed">Є помилка</span>
+			<span class="shrink-0 whitespace-nowrap rounded-full border-2 border-danger-border bg-danger-bg px-3 py-1.5 text-xs font-extrabold text-danger-ink">Є помилка</span>
 		{:else if status === 'in_progress'}
-			<span class="status">У процесі</span>
+			<span class="shrink-0 whitespace-nowrap rounded-full border-2 border-crust bg-cream-tint px-3 py-1.5 text-xs font-extrabold text-ink">У процесі</span>
 		{/if}
 	</header>
 
 	{#if task.descriptionHtml}
-		<section class="description">
+		<section class="rounded-panel border-2 border-crust bg-paper px-4 py-3.5 shadow-card">
 			<Rich html={task.descriptionHtml} />
 		</section>
 	{/if}
 
 	{#if task.subTaskList && task.subTaskList.length}
-		<details class="subtasks" open={task.subTaskList.length <= 3}>
-			<summary>
+		<details class="overflow-hidden rounded-panel border-2 border-crust bg-paper shadow-card" open={task.subTaskList.length <= 3}>
+			<summary class="flex cursor-pointer select-none items-center gap-2 px-4 py-3 font-display text-base font-bold text-ink">
 				Підзавдання
-				<span class="count" style="font-variant-numeric: tabular-nums">{task.subTaskList.length}</span>
+				<span class="rounded-full border-2 border-peach/50 bg-lemon px-2 py-0.5 text-xs font-extrabold tabular-nums text-peach-ink">{task.subTaskList.length}</span>
 			</summary>
-			<div class="subtask-list">
+			<div class="grid gap-2.5 px-4 pb-4">
 				{#each task.subTaskList as st, i (st.id || i)}
-					<div class="subtask">
-						<div class="subtask-head">
+					<div class="rounded-control border-2 border-crust bg-cream/70 px-3.5 py-3">
+						<div class="mb-1.5 flex items-center gap-2 text-sm font-extrabold text-ink">
 							<strong>{st.title || `Підзавдання ${i + 1}`}</strong>
-							{#if st.isBonus}<span class="bonus">бонус</span>{/if}
+							{#if st.isBonus}<span class="rounded-full border-2 border-peach/60 bg-lemon px-2 py-0.5 text-[10px] font-extrabold uppercase text-peach-ink">бонус</span>{/if}
 						</div>
 						{#if st.descriptionHtml}
 							<Rich html={st.descriptionHtml} />
 						{/if}
 						{#each subtaskMediaImages(st.media) as img (img.id)}
-							<div class="subtask-media">
+							<div class="mt-2.5 grid gap-1.5">
 								{#if img.link}
 									<a href={img.link} target="_blank" rel="noreferrer">
-										<img src={`/api/logika/media/${img.id}`} alt={img.alt} />
+										<img class="block h-auto max-w-full rounded-xl border-2 border-crust bg-paper" src={`/api/logika/media/${img.id}`} alt={img.alt} />
 									</a>
 								{:else}
-									<img src={`/api/logika/media/${img.id}`} alt={img.alt} />
+									<img class="block h-auto max-w-full rounded-xl border-2 border-crust bg-paper" src={`/api/logika/media/${img.id}`} alt={img.alt} />
 								{/if}
-								{#if img.title}<span class="subtask-media-caption">{img.title}</span>{/if}
+								{#if img.title}<span class="text-xs font-semibold text-cocoa">{img.title}</span>{/if}
 							</div>
 						{/each}
 					</div>
@@ -121,7 +123,7 @@
 		</details>
 	{/if}
 
-	<section class="work-area">
+	<section class="pt-0.5">
 		{#if task.mechanicType === 'CHOICE'}
 			<ChoiceTask {task} {initial} {onPersist} onDone={onDone} />
 		{:else if task.mechanicType === 'GAP_TEXT'}
@@ -137,189 +139,19 @@
 		{:else if task.mechanicType === 'ACHIEVEMENT'}
 			<AchievementTask {task} onDone={onDone} />
 		{:else}
-			<p class="unsupported">Тип завдання «{task.mechanicType}» поки не підтримується в MVP.</p>
+			<p class="m-0 text-sm font-semibold text-cocoa">Тип завдання «{task.mechanicType}» поки не підтримується в MVP.</p>
 		{/if}
 	</section>
 
 	{#if (status === 'done' || status === 'review') && hasNext && onNext}
-		<div class="next-row">
-			<span class="next-note">
+		<div class="flex flex-wrap items-center justify-between gap-3 rounded-panel border-2 border-mint-ink/25 bg-mint px-4 py-3">
+			<span class="text-sm font-extrabold text-mint-ink">
 				{status === 'done' ? 'Завдання виконано' : 'Збережено на перевірку'}
 			</span>
-			<button class="btn btn-primary" onclick={onNext}>Наступне завдання →</button>
+			<button
+				class="btn-plush"
+				onclick={onNext}
+			>Наступне завдання →</button>
 		</div>
 	{/if}
 </article>
-
-<style>
-	.task-player {
-		display: grid;
-		gap: 18px;
-	}
-
-	.task-head {
-		display: flex;
-		justify-content: space-between;
-		align-items: flex-start;
-		gap: 18px;
-	}
-
-	.task-type {
-		margin: 0 0 7px;
-		color: var(--text);
-		font-size: 0.76rem;
-		font-weight: 800;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-	}
-
-	.task-head h1 {
-		margin: 0;
-		font-size: clamp(1.35rem, 3vw, 1.75rem);
-		line-height: 1.18;
-		letter-spacing: -0.025em;
-	}
-
-	.task-name {
-		margin: 6px 0 0;
-		color: var(--muted);
-		font-size: 0.86rem;
-	}
-
-	.status {
-		flex: none;
-		padding: 6px 11px;
-		border-radius: 999px;
-		background: var(--accent-soft);
-		color: var(--text);
-		font-size: 0.78rem;
-		font-weight: 700;
-		white-space: nowrap;
-	}
-
-	.status.done {
-		background: var(--good-soft);
-		color: var(--good);
-	}
-
-	.status.review {
-		background: var(--surface-2); border: 1px solid var(--warn);
-		color: var(--warn);
-	}
-
-	.status.failed {
-		background: var(--bad-soft);
-		color: var(--bad);
-	}
-
-	.description {
-		padding: 16px 18px;
-		border: 1px solid var(--line);
-		border-radius: 15px;
-		background: var(--surface);
-	}
-
-	.subtasks {
-		border: 1px solid var(--line);
-		border-radius: 15px;
-		background: var(--surface);
-		overflow: hidden;
-	}
-
-	.subtasks summary {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 13px 17px;
-		font-weight: 700;
-		cursor: pointer;
-		user-select: none;
-	}
-
-	.count {
-		padding: 2px 7px;
-		border-radius: 999px;
-		background: var(--accent-soft);
-		color: var(--text);
-		font-size: 0.74rem;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.subtask-list {
-		display: grid;
-		gap: 10px;
-		padding: 0 17px 16px;
-	}
-
-	.subtask {
-		padding: 12px 14px;
-		border: 1px solid #202b42;
-		border-radius: 12px;
-		background: var(--bg-2);
-	}
-
-	.subtask-media {
-		display: grid;
-		gap: 6px;
-		margin-top: 10px;
-	}
-
-	.subtask-media img {
-		display: block;
-		max-width: 100%;
-		height: auto;
-		border: 1px solid var(--line);
-		border-radius: 12px;
-		background: var(--bg-2);
-	}
-
-	.subtask-media-caption {
-		color: var(--muted);
-		font-size: 0.8rem;
-	}
-
-	.subtask-head {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		margin-bottom: 6px;
-		font-size: 0.92rem;
-	}
-
-	.bonus {
-		padding: 2px 7px;
-		border-radius: 999px;
-		background: var(--surface-2); border: 1px solid var(--warn);
-		color: var(--warn);
-		font-size: 0.68rem;
-		font-weight: 800;
-		text-transform: uppercase;
-	}
-
-	.work-area {
-		padding-top: 2px;
-	}
-
-	.unsupported {
-		margin: 0;
-		color: var(--muted);
-	}
-
-	.next-row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 12px;
-		padding: 14px 16px;
-		border: 1px solid var(--good-soft);
-		border-radius: 14px;
-		background: var(--good-soft);
-	}
-
-	.next-note {
-		color: var(--good);
-		font-size: 0.9rem;
-		font-weight: 600;
-	}
-</style>

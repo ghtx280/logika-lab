@@ -43,93 +43,37 @@
 	}
 </script>
 
-<div class="essay-task">
+<div class="grid gap-3.5 font-sans">
 	{#if questionHtml}
-		<div class="question card-inner">
+		<div class="rounded-panel border-2 border-crust bg-paper px-4 py-3.5 shadow-card">
 			<Rich html={questionHtml} />
 		</div>
 	{/if}
 	{#if mediaImages.length}
-		<div class="essay-media">
+		<div class="grid gap-2.5">
 			{#each mediaImages as id (id)}
-				<img src={`/api/logika/media/${id}`} alt="Матеріал завдання" />
+				<img class="max-w-full rounded-xl border-2 border-crust" src={`/api/logika/media/${id}`} alt="Матеріал завдання" />
 			{/each}
 		</div>
 	{/if}
 	<textarea
-		class="essay-input"
+		class="w-full resize-y rounded-panel border-2 border-crust bg-paper px-4 py-3.5 text-base font-semibold leading-relaxed text-ink outline-none transition focus:border-peach-deep focus:shadow-[0_0_0_4px_rgba(227,154,98,0.25)] disabled:opacity-60"
 		rows="6"
 		placeholder="Напиши свою відповідь тут…"
 		value={answer}
 		oninput={onAnswerInput}
 		disabled={sent}
 	></textarea>
-	<div class="actions">
-		<button class="btn btn-primary" onclick={submit} disabled={sent || !answer.trim()}>
+	<div class="flex flex-wrap items-center gap-3">
+		<button
+			class="btn-plush"
+			onclick={submit}
+			disabled={sent || !answer.trim()}
+		>
 			{sent ? 'Збережено' : 'Надіслати на перевірку'}
 		</button>
 		{#if sent}
-			<span class="message ok">Відповідь збережено локально. У MVP відправка на платформу вимкнена.</span>
+			<span class="rounded-control border-2 border-mint-ink/20 bg-mint px-3 py-1.5 text-sm font-extrabold text-mint-ink">Відповідь збережено локально. У MVP відправка на платформу вимкнена.</span>
 		{/if}
 	</div>
 </div>
-
-<style>
-	.essay-task {
-		display: grid;
-		gap: 13px;
-	}
-
-	.card-inner {
-		padding: 15px 17px;
-		border: 1px solid var(--line);
-		border-radius: 13px;
-		background: var(--surface);
-	}
-
-	.essay-media {
-		display: grid;
-		gap: 10px;
-	}
-
-	.essay-media img {
-		max-width: 100%;
-		height: auto;
-		border-radius: 12px;
-		border: 1px solid var(--line);
-	}
-
-	.essay-input {
-		width: 100%;
-		padding: 14px 16px;
-		border: 1px solid var(--surface-2);
-		border-radius: 14px;
-		background: var(--bg);
-		color: var(--text);
-		font-size: 0.96rem;
-		line-height: 1.5;
-		outline: none;
-		resize: vertical;
-	}
-
-	.essay-input:focus {
-		border-color: var(--brand);
-		box-shadow: 0 0 0 3px var(--accent-soft);
-	}
-
-	.actions {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 12px;
-	}
-
-	.message {
-		font-size: 0.87rem;
-		font-weight: 600;
-	}
-
-	.message.ok {
-		color: var(--text);
-	}
-</style>

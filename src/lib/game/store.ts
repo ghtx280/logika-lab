@@ -3,16 +3,17 @@ import type { CourseSummary } from '#lib/types';
 import {
 	createInitialGameState,
 	ensureCurrentDay,
-	evaluateAchievements,
+	evaluateRewardUnlocks,
 	normalizeGameState,
 	recordTaskCompletion,
 	todayKey,
-	waterPlant,
 	type GameState,
+	type PlantView,
 	type TaskCompletionInput,
-	type TaskCompletionResult,
-	type WaterResult
+	type TaskCompletionResult
 } from './model';
+import type { PlantAnswer, PublicPlantQuestion } from './plantTypes';
+import type { DailyCodingTask } from './dailyTypes';
 
 export type LessonContext = {
 	courseId: number;
@@ -42,7 +43,7 @@ export type CourseMap = {
 };
 
 function gameKey(userId: number): string {
-	return `logika-lab-game-v1:${userId}`;
+	return `logika-lab-game-v2:${userId}`;
 }
 
 function courseMapKey(userId: number, courseId: number): string {
@@ -134,12 +135,17 @@ export function cacheGameStateLocal(userId: number, state: GameState): void {
 
 export async function loadGameState(userId: number): Promise<GameState> {
 	const today = todayKey();
-	let local = loadLocalGameState(userId);
+	const local = loadLocalGameState(userId);
 	let remoteState: GameState | null = null;
 	let remoteUpdatedAt = 0;
 	try {
 		const res = await apiFetch<{ state: unknown; updatedAt: number | null }>('/api/student/state');
-		if (res && res.state && typeof res.state === 'object') {
+		if (
+			res &&
+			res.state &&
+			typeof res.state === 'object' &&
+			Number((res.state as { version?: unknown }).version) === 2
+		) {
 			remoteState = normalizeGameState(res.state, today);
 			remoteUpdatedAt = Number(res.updatedAt ?? 0);
 		}
@@ -154,8 +160,7 @@ export async function loadGameState(userId: number): Promise<GameState> {
 		state = local ?? createInitialGameState(today);
 	}
 	const dayInfo = ensureCurrentDay(state, today);
-	const newAchievements = evaluateAchievements(state);
-	if (dayInfo.changed || newAchievements.length || !local) {
+	if (dayInfo.changed || !local) {
 		cacheGameStateLocal(userId, state);
 		void saveGameState(userId, state);
 	}
@@ -177,7 +182,7 @@ export async function saveGameState(userId: number, state: GameState): Promise<v
 			keepalive: true
 		});
 	} catch {
-		/* M4: офлайн-черга; поки що локальний кеш зберігає стан */
+		/* M4: офлайн-черга; локальний кеш зберігає стан */
 	}
 }
 
@@ -187,20 +192,107 @@ export async function recordTaskCompletionForUser(
 ): Promise<TaskCompletionResult> {
 	const state = await loadGameState(userId);
 	const result = recordTaskCompletion(state, input);
+	const courseId = input.courseId ?? 0;
+	if (courseId) {
+		const map = readCourseMap(userId, courseId);
+		const totalLessons = map ? Object.keys(map.lessons).length : undefined;
+		const extra = evaluateRewardUnlocks(state, courseId, Date.now(), totalLessons);
+		if (extra.length) result.newItems = [...new Set([...result.newItems, ...extra])];
+	}
 	await saveGameState(userId, state);
 	if (typeof window !== 'undefined') {
-		window.dispatchEvent(
-			new CustomEvent('logika-lab:game-updated', { detail: { userId, result } })
-		);
+		window.dispatchEvent(new CustomEvent('logika-lab:game-updated', { detail: { userId, result } }));
 	}
 	return result;
 }
 
-export async function waterPlantForUser(userId: number): Promise<WaterResult> {
-	const state = await loadGameState(userId);
-	const result = waterPlant(state);
-	await saveGameState(userId, state);
-	return result;
+export function cacheServerState(userId: number, state: GameState): GameState {
+	const normalized = normalizeGameState(state);
+	cacheGameStateLocal(userId, normalized);
+	return normalized;
+}
+
+export type PlantTasksResponse = {
+	date: string;
+	tasks: PublicPlantQuestion[];
+	solved: string[];
+	state: GameState;
+	plant: PlantView;
+};
+
+export async function fetchPlantTasks(userId: number): Promise<PlantTasksResponse> {
+	const res = await apiFetch<PlantTasksResponse>('/api/student/plant/tasks');
+	const state = cacheServerState(userId, res.state);
+	return { ...res, state };
+}
+
+export type PlantAnswerResponse = {
+	correct: boolean;
+	already?: boolean;
+	state: GameState;
+	plant: PlantView;
+};
+
+export async function submitPlantAnswer(
+	userId: number,
+	taskId: string,
+	answer: PlantAnswer
+): Promise<PlantAnswerResponse> {
+	const res = await apiFetch<PlantAnswerResponse>('/api/student/plant/answer', {
+		method: 'POST',
+		body: JSON.stringify({ taskId, answer })
+	});
+	const state = cacheServerState(userId, res.state);
+	return { ...res, state };
+}
+
+export type PlantWaterResponse = {
+	ok: boolean;
+	reason: 'ok' | 'already' | 'tasks';
+	sprouted: boolean;
+	growthDays: number;
+	state: GameState;
+	plant: PlantView;
+};
+
+export async function waterPlantForUser(userId: number): Promise<PlantWaterResponse> {
+	const res = await apiFetch<PlantWaterResponse>('/api/student/plant/water', { method: 'POST' });
+	const state = cacheServerState(userId, res.state);
+	if (typeof window !== 'undefined') {
+		window.dispatchEvent(new CustomEvent('logika-lab:game-updated', { detail: { userId, payload: res } }));
+	}
+	return { ...res, state };
+}
+
+export type DailyTasksResponse = {
+	date: string;
+	tasks: DailyCodingTask[];
+	solved: string[];
+	coins: number;
+	state: GameState;
+};
+
+export async function fetchDailyTasks(userId: number): Promise<DailyTasksResponse> {
+	const res = await apiFetch<DailyTasksResponse>('/api/student/daily/tasks');
+	const state = cacheServerState(userId, res.state);
+	return { ...res, state };
+}
+
+export type CompleteDailyResponse = {
+	ok: boolean;
+	already?: boolean;
+	awarded: number;
+	coins: number;
+	state: GameState;
+};
+
+export async function completeDailyTask(userId: number, taskId: string): Promise<CompleteDailyResponse> {
+	const res = await apiFetch<CompleteDailyResponse>('/api/student/daily/complete', {
+		method: 'POST',
+		body: JSON.stringify({ taskId })
+	});
+	const state = cacheServerState(userId, res.state);
+	return { ...res, state };
 }
 
 export async function setReducedMotionForUser(userId: number, reduced: boolean): Promise<void> {

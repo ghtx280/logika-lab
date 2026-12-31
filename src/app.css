@@ -1,28 +1,102 @@
-:root,
-.dark {
-	color-scheme: dark;
-	--bg: #08090a;
-	--bg-2: #0f1011;
-	--surface: #0f1011;
-	--surface-2: #161719;
-	--interactive: #1c1e22;
-	--line: rgba(255, 255, 255, 0.09);
-	--line-strong: rgba(255, 255, 255, 0.16);
-	--text: #f7f8f8;
-	--muted: #9297a1;
-	--brand: #5e6ad2;
-	--brand-2: #70a5eb;
-	--good: #4cb782;
-	--warn: #d7a642;
-	--bad: #eb5757;
-	--accent-text: #ffffff;
-	--focus: #5e6ad2;
-	--accent-soft: rgba(94, 106, 210, 0.16);
-	--accent-border: rgba(94, 106, 210, 0.42);
-	--good-soft: rgba(76, 183, 130, 0.14);
-	--bad-soft: rgba(235, 87, 87, 0.14);
-	--cyan-soft: rgba(112, 165, 235, 0.14);
-	--radius: 12px;
+@import 'tailwindcss';
+@import '@fontsource/nunito/500.css';
+@import '@fontsource/nunito/600.css';
+@import '@fontsource/nunito/700.css';
+@import '@fontsource/nunito/800.css';
+@import '@fontsource/baloo-2/600.css';
+@import '@fontsource/baloo-2/700.css';
+@import '@fontsource/baloo-2/800.css';
+
+@theme {
+	/* ---- Light Clay / Sunny UI (канонічний стиль: картка входу) ---- */
+	--color-cream: #fff8ee;
+	--color-paper: #fffdf8;
+	--color-paper-strong: #ffffff;
+	--color-cream-tint: #fff2df;
+	--color-ink: #42332b;
+	--color-ink-soft: #4a3a31;
+	--color-cocoa: #8d6d5a;
+	--color-latte: #b39c8a;
+	--color-crust: #ead6c2;
+	--color-crust-strong: #e2bd9c;
+	--color-peach: #ffbd73;
+	--color-peach-light: #ffca87;
+	--color-peach-shadow: #d6934d;
+	--color-peach-deep: #e39a62;
+	--color-peach-ink: #523321;
+	--color-mint: #cfeee3;
+	--color-mint-ink: #3f7f5c;
+	--color-lavender: #e6def5;
+	--color-coral: #ffdcd0;
+	--color-lemon: #ffe1b3;
+	--color-danger-bg: #ffe6df;
+	--color-danger-ink: #8f352b;
+	--color-danger-border: #e58e7f;
+	--color-sky-pastel: #dcebff;
+
+	--font-sans: 'Nunito', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+	--font-display: 'Baloo 2', 'Nunito', ui-sans-serif, system-ui, sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+	--radius-card: 28px;
+	--radius-panel: 20px;
+	--radius-window: 24px;
+	--radius-control: 14px;
+	--radius-chip: 12px;
+
+	--shadow-plush: 0 24px 60px rgba(82, 51, 33, 0.14), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+	--shadow-card: 0 12px 32px rgba(82, 51, 33, 0.1), inset 0 2px 0 rgba(255, 255, 255, 0.85);
+	--shadow-btn: 0 4px 0 #d6934d;
+	--shadow-btn-sm: 0 3px 0 #d99555;
+	--shadow-chip: 0 2px 0 rgba(168, 120, 84, 0.22);
+
+	--ease-bounce: cubic-bezier(0.2, 0.9, 0.25, 1.08);
+}
+
+:root {
+	color-scheme: light;
+
+	/* Сумісні аліаси для старих компонентів (поступово переводимо на Tailwind-токени) */
+	--bg: #fff8ee;
+	--bg-2: #fffdf8;
+	--surface: #fffdf8;
+	--surface-2: #fff2df;
+	--interactive: #ffe9cf;
+	--line: #ead6c2;
+	--line-strong: #e2bd9c;
+	--text: #4a3a31;
+	--muted: #8d6d5a;
+	--brand: #ffbd73;
+	--brand-2: #e39a62;
+	--good: #3f7f5c;
+	--warn: #8a5a1f;
+	--bad: #8f352b;
+	--accent-text: #523321;
+	--focus: #e39a62;
+	--accent-soft: #ffe6c7;
+	--accent-border: #ffbd73;
+	--good-soft: #cfeee3;
+	--bad-soft: #ffe6df;
+	--cyan-soft: #e6def5;
+	--radius: 14px;
+
+	--unslop-color-background: #fff8ee;
+	--unslop-color-surface: #fffdf8;
+	--unslop-color-surface-elevated: #fff2df;
+	--unslop-color-text: #4a3a31;
+	--unslop-color-text-muted: #8d6d5a;
+	--unslop-color-border: #ead6c2;
+	--unslop-color-accent: #ffbd73;
+	--unslop-color-accent-text: #523321;
+	--unslop-color-interactive: #ffe9cf;
+	--unslop-color-success: #3f7f5c;
+	--unslop-color-warning: #8a5a1f;
+	--unslop-color-danger: #8f352b;
+	--unslop-color-info: #4c6fa8;
+	--unslop-color-focus: #e39a62;
+	--unslop-font-sans: 'Nunito', ui-sans-serif, system-ui, sans-serif;
+	--unslop-font-display: 'Baloo 2', 'Nunito', ui-sans-serif, system-ui, sans-serif;
+	--unslop-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
 * {
@@ -33,14 +107,21 @@ html,
 body {
 	margin: 0;
 	min-height: 100%;
-	background: var(--bg);
-	color: var(--text);
-	font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+	background: #fff8ee;
+	color: #4a3a31;
+	font-family: 'Nunito', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 	-webkit-font-smoothing: antialiased;
 }
 
 body {
 	overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+	font-family: 'Baloo 2', 'Nunito', ui-sans-serif, system-ui, sans-serif;
 }
 
 button,
@@ -60,13 +141,13 @@ a {
 }
 
 :focus-visible {
-	outline: 2px solid var(--focus);
+	outline: 3px solid #e39a62;
 	outline-offset: 2px;
 }
 
 ::selection {
-	background: var(--brand);
-	color: var(--accent-text);
+	background: #ffbd73;
+	color: #523321;
 }
 
 .page {
@@ -88,82 +169,94 @@ a {
 	align-items: center;
 	gap: 10px;
 	text-decoration: none;
-	font-weight: 700;
-	letter-spacing: -0.02em;
+	font-weight: 800;
+	letter-spacing: -0.01em;
 	font-size: 1.05rem;
+	color: #42332b;
 }
 
 .brand-mark {
 	display: grid;
 	place-items: center;
-	width: 34px;
-	height: 34px;
-	border-radius: 10px;
-	background: var(--brand);
-	color: var(--accent-text);
-	font-weight: 700;
+	width: 38px;
+	height: 38px;
+	border-radius: 12px;
+	background: #ffbd73;
+	color: #523321;
+	font-weight: 800;
+	box-shadow: 0 3px 0 #d99555;
 }
 
+/* Спільні класи (поступово замінюються Tailwind-утилітами) */
 .btn {
-	border: 1px solid var(--line);
-	border-radius: 10px;
-	padding: 11px 18px;
-	font-weight: 600;
-	background: var(--interactive);
-	color: var(--text);
+	border: 2px solid #ead6c2;
+	border-radius: 14px;
+	padding: 10px 18px;
+	font-weight: 700;
+	background: #fffdf8;
+	color: #4a3a31;
 	transition:
-		background 0.16s ease,
-		border-color 0.16s ease,
-		opacity 0.16s ease;
+		background 160ms cubic-bezier(0.2, 0.9, 0.25, 1.08),
+		border-color 160ms cubic-bezier(0.2, 0.9, 0.25, 1.08),
+		transform 160ms cubic-bezier(0.2, 0.9, 0.25, 1.08),
+		opacity 160ms ease;
 }
 
 .btn:hover:not(:disabled) {
-	background: var(--surface-2);
-	border-color: var(--line-strong);
+	background: #ffffff;
+	border-color: #e39a62;
+	transform: translateY(-1px);
 }
 
 .btn:active:not(:disabled) {
-	opacity: 0.88;
+	transform: translateY(1px);
+	opacity: 0.92;
 }
 
 .btn:disabled {
-	opacity: 0.45;
+	opacity: 0.5;
 	cursor: default;
 }
 
 .btn-primary {
 	border-color: transparent;
-	background: var(--brand);
-	color: var(--accent-text);
+	background: #ffbd73;
+	color: #523321;
+	box-shadow: 0 4px 0 #d6934d;
 }
 
 .btn-primary:hover:not(:disabled) {
-	background: var(--brand);
+	background: #ffca87;
 	border-color: transparent;
-	filter: brightness(1.1);
+}
+
+.btn-primary:active:not(:disabled) {
+	box-shadow: 0 2px 0 #d6934d;
+	transform: translateY(2px);
 }
 
 .card {
-	border: 1px solid var(--line);
-	border-radius: var(--radius);
-	background: var(--surface);
+	border: 2px solid #ead6c2;
+	border-radius: 20px;
+	background: #fffdf8;
+	box-shadow: 0 12px 32px rgba(82, 51, 33, 0.08);
 }
 
 .muted {
-	color: var(--muted);
+	color: #8d6d5a;
 }
 
 .pill {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	padding: 5px 10px;
-	border: 1px solid var(--line);
+	padding: 5px 11px;
+	border: 2px solid #ead6c2;
 	border-radius: 999px;
-	background: var(--surface-2);
-	color: var(--text);
+	background: #fffdf8;
+	color: #4a3a31;
 	font-size: 0.78rem;
-	font-weight: 600;
+	font-weight: 700;
 }
 
 .code-font {
@@ -177,5 +270,113 @@ a {
 		animation-duration: 0.01ms !important;
 		animation-iteration-count: 1 !important;
 		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
 	}
 }
+
+/* 3D-кімната: канвас і курсори */
+.room-canvas-host canvas,
+.test-scene-host canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+.room-canvas-host canvas {
+	cursor: default;
+}
+
+/* CodeMirror — світлий редактор у стилі Light Clay */
+.cm-editor {
+	background: #fffdf8;
+	color: #4a3a31;
+	font-size: 0.92rem;
+	max-height: 520px;
+}
+.cm-editor.cm-focused {
+	outline: none;
+}
+.cm-scroller {
+	font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	line-height: 1.55;
+}
+.cm-content {
+	padding: 14px 0;
+	caret-color: #4a3a31;
+}
+.cm-gutters {
+	background: #fff2df;
+	color: #8d6d5a;
+	border-right: 2px solid #ead6c2;
+}
+.cm-activeLine,
+.cm-activeLineGutter {
+	background: rgba(255, 189, 115, 0.16);
+}
+.cm-selectionBackground,
+.cm-focused .cm-selectionBackground {
+	background: rgba(255, 189, 115, 0.45) !important;
+}
+
+@keyframes cardIn {
+	from { opacity: 0; transform: translateY(18px) scale(0.97); }
+	to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes shakeCard {
+	20% { transform: translateX(-8px); }
+	40% { transform: translateX(7px); }
+	60% { transform: translateX(-5px); }
+	80% { transform: translateX(4px); }
+}
+
+@layer components {
+	.card-plush {
+		@apply rounded-panel border-2 border-crust bg-paper shadow-card;
+	}
+	.btn-plush {
+		@apply inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-peach px-4 text-sm font-extrabold text-peach-ink shadow-btn-sm transition hover:bg-peach-light active:translate-y-[2px] active:shadow-none disabled:cursor-default disabled:opacity-45 disabled:shadow-none;
+	}
+	.btn-plush-sm {
+		@apply inline-flex min-h-9 items-center justify-center gap-2 rounded-control bg-peach px-4 text-xs font-extrabold text-peach-ink shadow-btn-sm transition hover:bg-peach-light active:translate-y-[2px] active:shadow-none disabled:cursor-default disabled:opacity-45 disabled:shadow-none;
+	}
+	.btn-soft {
+		@apply inline-flex min-h-10 items-center justify-center gap-2 rounded-control border-2 border-crust bg-paper px-4 text-sm font-extrabold text-ink transition hover:border-peach active:translate-y-px disabled:cursor-default disabled:opacity-50;
+	}
+	.btn-soft-sm {
+		@apply inline-flex min-h-9 items-center justify-center gap-2 rounded-control border-2 border-crust bg-paper px-3 text-xs font-extrabold text-ink transition hover:border-peach active:translate-y-px disabled:cursor-default disabled:opacity-50;
+	}
+	.input-plush {
+		@apply min-h-10 rounded-control border-2 border-crust bg-paper px-3 text-sm font-bold text-ink outline-none transition focus:border-peach-deep focus:shadow-[0_0_0_4px_rgba(227,154,98,0.25)];
+	}
+}
+
+/* Єдине керування курсором: прихований у 3D-грі, поки немає відкритої панелі/модалки */
+html.game-cursor-hidden,
+html.game-cursor-hidden * {
+	cursor: none !important;
+}
+
+/* QA / Game Debug HUD: чорний моноширинний текст із білою обводкою */
+.debug-hud-text {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+	font-size: 10px;
+	line-height: 1.4;
+	font-weight: 800;
+	letter-spacing: 0.01em;
+	color: #000;
+	text-shadow:
+		-1px -1px 0 #fff,
+		1px -1px 0 #fff,
+		-1px 1px 0 #fff,
+		1px 1px 0 #fff,
+		0 0 2px #fff,
+		0 0 4px #fff;
+}
+.debug-hud-text > div {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* Кольори метрик debug HUD: зелений / жовтий / червоний */
+.debug-hud-text .hud-ok { color: #0a7a3e; }
+.debug-hud-text .hud-warn { color: #a35a00; }
+.debug-hud-text .hud-bad { color: #c8102e; text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff, 0 0 3px rgba(200,16,46,0.35); }

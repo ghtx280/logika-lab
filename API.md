@@ -67,6 +67,13 @@
   токеном на сервері.
 - `GET /media/{id}` повертає `url` або `croppedMedia` (base64) — проксі `/api/logika/media/[id]` працює.
 - **Записи в платформу не виконувалися.**
+- **Логіки учня (перевірено 2026-12-29):** `GET /groups/{gid}/journal?includeInactive=true`
+  (сервісний токен) → у `activeStudents` / `inactiveStudents` рядок за `studentId` має
+  `totalBalance` (логіки). Для кількох груп збирати значення з кожної групи учня
+  (сесія містить `groupId`).
+
+  Джерело знайдено в `logika-mcp.py` (`t_get_group`); перевірено на групі 51322:
+  `logiksError: null`, значення `totalBalance` приходять.
 
 ## Аудит бекенду та зміни 2026-12-28
 

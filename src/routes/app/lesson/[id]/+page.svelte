@@ -12,9 +12,11 @@
 	} from '#lib/progress';
 	import TaskPlayer from '#lib/components/TaskPlayer.svelte';
 	import { getLessonContext, recordTaskCompletionForUser } from '#lib/game/store';
+	import { itemById } from '#lib/game/items';
 	import type { LessonDetail, ParsedTask, StoredTaskState } from '#lib/types';
 
 	const lessonId = $derived(Number(page.params.id));
+	const embedded = $derived(page.url.searchParams.get('embed') === '1');
 
 	let lesson = $state<LessonDetail | null>(null);
 	let loading = $state(true);
@@ -245,36 +247,22 @@
 			const ctx = await getLessonContext(cur.user.id, courseId, lessonId);
 			if (!ctx) return;
 			const result = await recordTaskCompletionForUser(cur.user.id, {
+				courseId,
 				lessonId,
 				moduleId: ctx.moduleId,
 				moduleIndex: ctx.moduleIndex,
 				lessonIndex: ctx.lessonIndex,
 				moduleLessonCount: ctx.moduleLessonCount,
+				taskCount: flatTasks.length,
 				taskId,
 				mechanicType: mechanicType ?? null,
 				status
 			});
-			let title = '';
-			let text = '';
-			if (result.earnedPart) {
-				title = 'Нова деталь комп’ютера!';
-				text = result.earnedPart.partName;
-			}
-			if (result.moduleBuilt) {
-				title = 'Модуль зібрано!';
-				text = 'Усі деталі на місці — ПК у кімнаті готовий до ввімкнення.';
-			}
-			if (result.newAchievements.length) {
-				const ach = result.newAchievements.map((a) => `${a.icon} ${a.title}`).join(' · ');
-				if (!title) title = 'Нова ачівка!';
-				text = text ? `${text} · ${ach}` : ach;
-			}
-			if (!title && result.taskAdded && result.warmupCount === 5) {
-				title = 'Денна розминка виконана!';
-				text = 'Полив рослинки відкрито — зазирни в кімнату.';
-			}
-			if (title) {
-				gameNotice = { title, text, link: true };
+			if (result.newItems.length) {
+				const titles = result.newItems
+					.map((id) => itemById(id)?.title ?? id)
+					.join(' · ');
+				gameNotice = { title: 'Нова нагорода для кімнати!', text: titles, link: !embedded };
 				if (gameNoticeTimer) clearTimeout(gameNoticeTimer);
 				gameNoticeTimer = setTimeout(() => {
 					gameNotice = null;
@@ -355,62 +343,67 @@
 	<title>{lesson ? lesson.name : 'Урок'} · Logika Lab</title>
 </svelte:head>
 
-<div class="page lesson-page">
-	<header class="topbar">
-		<a class="brand-link" href="/app">
-			<span class="brand-mark">G</span>
-			<span>Logika Lab</span>
-		</a>
-		<a class="btn back-btn" href="/app">← До кімнати</a>
-	</header>
+<div class="mx-auto w-[min(1280px,100%-28px)] pb-16 pt-6 font-sans text-ink-soft">
+	{#if !embedded}
+		<header class="mb-5 flex items-center justify-between gap-4">
+			<a class="inline-flex items-center gap-2.5 text-lg font-extrabold text-ink no-underline" href="/app">
+				<span class="grid h-10 w-10 place-items-center rounded-control bg-peach font-display text-lg font-extrabold text-peach-ink shadow-btn-sm">G</span>
+				<span>Logika Lab</span>
+			</a>
+			<a
+				class="inline-flex min-h-10 items-center rounded-control border-2 border-crust bg-paper px-3.5 text-sm font-extrabold text-ink no-underline transition hover:border-peach active:translate-y-px"
+				href="/app"
+			>← До кімнати</a>
+		</header>
+	{/if}
 
 	{#if loading}
-		<div class="state card">
-			<span class="loader" aria-hidden="true"></span>
+		<div class="flex items-center gap-3.5 rounded-panel border-2 border-crust bg-paper p-6 text-sm font-bold text-cocoa shadow-card">
+			<span class="h-5 w-5 animate-spin rounded-full border-[3px] border-crust border-t-peach-deep" aria-hidden="true"></span>
 			Завантажуємо урок…
 		</div>
 	{:else if error}
-		<div class="state card error">
-			<p>{error}</p>
-			<button class="btn" onclick={loadLesson}>Спробувати ще раз</button>
-			<a class="btn back-inline" href="/app">← Назад до курсу</a>
+		<div class="flex flex-col items-start gap-3 rounded-panel border-2 border-danger-border bg-danger-bg p-6 text-sm font-bold text-danger-ink">
+			<p class="m-0">{error}</p>
+			<button class="min-h-10 rounded-control bg-peach px-4 text-sm font-extrabold text-peach-ink shadow-btn-sm" onclick={loadLesson}>Спробувати ще раз</button>
+			{#if !embedded}
+				<a class="inline-flex min-h-10 items-center rounded-control border-2 border-crust bg-paper px-3.5 text-sm font-extrabold text-ink no-underline" href="/app">← Назад до курсу</a>
+			{/if}
 		</div>
 	{:else if lesson}
-		<header class="lesson-head">
+		<header class="mb-3.5 flex flex-wrap items-end justify-between gap-5">
 			<div>
-				<p class="eyebrow">Урок</p>
-				<h1>{lesson.name}</h1>
+				<p class="mb-1.5 mt-0 text-xs font-extrabold uppercase tracking-widest text-peach-shadow">Урок</p>
+				<h1 class="m-0 font-display text-3xl font-bold leading-tight text-ink sm:text-4xl">{lesson.name}</h1>
 			</div>
-			<div class="lesson-meta">
+			<div class="flex flex-col items-end gap-1.5">
 				{#if saveStatus !== 'idle'}
 					<span
-						class="save-indicator {saveStatus}"
+						class={`text-xs font-extrabold ${saveStatus === 'saved' ? 'text-mint-ink' : saveStatus === 'error' ? 'text-danger-ink' : 'text-cocoa'}`}
 						role="status"
 					>
-						{saveStatus === 'saving'
-							? 'Зберігаємо…'
-							: saveStatus === 'saved'
-								? 'Збережено ✓'
-								: 'Не вдалося зберегти'}
+						{saveStatus === 'saving' ? 'Зберігаємо…' : saveStatus === 'saved' ? 'Збережено ✓' : 'Не вдалося зберегти'}
 					</span>
 				{/if}
-				<div class="lesson-progress">
-					<span class="count-big">{doneCount}<span>/{flatTasks.length}</span></span>
-					<span class="muted">завдань</span>
+				<div class="flex items-baseline gap-2 whitespace-nowrap">
+					<span class="font-display text-3xl font-extrabold tabular-nums text-ink">{doneCount}<span class="text-base font-bold text-cocoa">/{flatTasks.length}</span></span>
+					<span class="text-sm font-bold text-cocoa">завдань</span>
 				</div>
 			</div>
 		</header>
 		{#if gameNotice}
-			<div class="game-notice card" role="status">
-				<div class="notice-copy">
-					<strong>{gameNotice.title}</strong>
-					<span>{gameNotice.text}</span>
+			<div class="mb-4 flex flex-wrap items-center justify-between gap-3.5 rounded-panel border-2 border-lavender bg-lavender/70 px-4 py-3" role="status">
+				<div class="grid gap-0.5">
+					<strong class="font-display text-base font-bold text-ink">{gameNotice.title}</strong>
+					<span class="text-sm font-semibold text-cocoa">{gameNotice.text}</span>
 				</div>
-				<div class="notice-actions">
-					{#if gameNotice.link}<a class="btn btn-primary notice-room" href="/app">До кімнати</a>{/if}
+				<div class="flex items-center gap-2">
+					{#if gameNotice.link}
+						<a class="inline-flex min-h-9 items-center rounded-control bg-peach px-3 text-xs font-extrabold text-peach-ink no-underline shadow-btn-sm" href="/app">До кімнати</a>
+					{/if}
 					<button
 						type="button"
-						class="btn"
+						class="min-h-9 rounded-control border-2 border-crust bg-paper px-3 text-xs font-extrabold text-ink"
 						onclick={() => {
 							gameNotice = null;
 							if (gameNoticeTimer) clearTimeout(gameNoticeTimer);
@@ -420,24 +413,40 @@
 			</div>
 		{/if}
 
-		<div class="lesson-layout">
-			<aside class="sidebar card" aria-label="Завдання уроку">
-				<p class="side-title">Завдання</p>
+		<div class="grid items-start gap-5 lg:grid-cols-[310px_minmax(0,1fr)]">
+			<aside
+				class="rounded-panel border-2 border-crust bg-paper p-4 shadow-card lg:sticky lg:top-4 lg:max-h-[calc(100vh_-_32px)] lg:overflow-y-auto"
+				aria-label="Завдання уроку"
+			>
+				<p class="mb-3 mt-0 px-2 text-xs font-extrabold uppercase tracking-widest text-cocoa">Завдання</p>
 				{#each lesson.units as unit (unit.id)}
-					<div class="unit">
-						<p class="unit-name">{unit.name}</p>
-						<div class="task-list">
+					<div class="mb-4 last:mb-0">
+						<p class="mb-2 mt-0 px-2 text-sm font-extrabold text-cocoa">{unit.name}</p>
+						<div class="grid gap-1.5">
 							{#each unit.tasks as task, i (task.id)}
 								<button
 									type="button"
-									class={`task-item ${task.id === selectedTaskId ? 'active' : ''} ${progress[String(task.id)] === 'done' || progress[String(task.id)] === 'review' ? 'done' : ''}`}
+									class={`flex w-full items-center gap-2.5 rounded-control border-2 px-2.5 py-2 text-left text-sm font-bold leading-snug transition active:translate-y-px ${
+										task.id === selectedTaskId
+											? 'border-peach bg-lemon text-peach-ink'
+											: progress[String(task.id)] === 'done' || progress[String(task.id)] === 'review'
+												? 'border-transparent bg-mint/40 text-mint-ink hover:border-mint-ink/30'
+												: 'border-transparent text-cocoa hover:border-crust hover:bg-cream-tint hover:text-ink'
+									}`}
 									onclick={() => selectTask(task.id)}
 									title={statusLabel(task.id) || task.name}
 								>
-									<span class="task-status" aria-label={statusLabel(task.id)}>
+									<span
+										class={`grid h-6 w-6 shrink-0 place-items-center rounded-lg text-xs font-extrabold ${
+											progress[String(task.id)] === 'done' || progress[String(task.id)] === 'review'
+												? 'bg-mint text-mint-ink'
+												: 'bg-cream-tint text-cocoa'
+										}`}
+										aria-label={statusLabel(task.id)}
+									>
 										{statusIcon(task.id) || i + 1}
 									</span>
-									<span class="task-label">{task.title?.trim() || task.name}</span>
+									<span class="line-clamp-2 min-w-0 flex-1">{task.title?.trim() || task.name}</span>
 								</button>
 							{/each}
 						</div>
@@ -445,24 +454,21 @@
 				{/each}
 			</aside>
 
-			<div class="task-area" bind:this={taskBox}>
+			<div class="scroll-mt-5" bind:this={taskBox}>
 				{#if stateLoading}
-					<div class="state card">
-						<span class="loader" aria-hidden="true"></span>
+					<div class="flex items-center gap-3.5 rounded-panel border-2 border-crust bg-paper p-6 text-sm font-bold text-cocoa shadow-card">
+						<span class="h-5 w-5 animate-spin rounded-full border-[3px] border-crust border-t-peach-deep" aria-hidden="true"></span>
 						Завантажуємо завдання…
 					</div>
 				{:else if stateError}
-					<div class="state card error">
-						<p>{stateError}</p>
-						<button
-							class="btn"
-							onclick={() => selectedTaskId && loadTaskState(selectedTaskId)}
-						>
+					<div class="flex flex-col items-start gap-3 rounded-panel border-2 border-danger-border bg-danger-bg p-6 text-sm font-bold text-danger-ink">
+						<p class="m-0">{stateError}</p>
+						<button class="min-h-10 rounded-control bg-peach px-4 text-sm font-extrabold text-peach-ink shadow-btn-sm" onclick={() => selectedTaskId && loadTaskState(selectedTaskId)}>
 							Спробувати ще раз
 						</button>
 					</div>
 				{:else if selectedItem}
-					<div class="task-card card">
+					<div class="rounded-panel border-2 border-crust bg-paper p-5 shadow-card sm:p-7">
 						{#key selectedItem.task.id}
 							<TaskPlayer
 								task={selectedItem.task}
@@ -476,287 +482,9 @@
 						{/key}
 					</div>
 				{:else}
-					<div class="state card">У цьому уроці немає завдань.</div>
+					<div class="rounded-panel border-2 border-crust bg-paper p-6 text-sm font-bold text-cocoa shadow-card">У цьому уроці немає завдань.</div>
 				{/if}
 			</div>
 		</div>
 	{/if}
 </div>
-
-<style>
-	.lesson-page {
-		max-width: 1280px;
-	}
-
-	.back-btn {
-		padding: 9px 14px;
-		font-size: 0.85rem;
-		border: 1px solid var(--line);
-		background: transparent;
-	}
-
-	.state {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		padding: 24px;
-		color: var(--muted);
-	}
-
-	.state.error {
-		flex-direction: column;
-		align-items: flex-start;
-		color: var(--bad);
-	}
-
-	.state.error p {
-		margin: 0;
-	}
-
-	.back-inline {
-		text-decoration: none;
-		background: transparent;
-		border: 1px solid var(--line);
-	}
-
-	.loader {
-		width: 20px;
-		height: 20px;
-		border: 3px solid var(--accent-soft);
-		border-top-color: var(--brand);
-		border-radius: 50%;
-		animation: spin 0.8s linear infinite;
-	}
-
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
-	.lesson-head {
-		display: flex;
-		justify-content: space-between;
-		align-items: flex-end;
-		gap: 20px;
-		margin-bottom: 14px;
-	}
-
-	.eyebrow {
-		margin: 0 0 6px;
-		color: var(--text);
-		font-size: 0.76rem;
-		font-weight: 800;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-	}
-
-	.lesson-head h1 {
-		margin: 0;
-		font-size: clamp(1.5rem, 3.6vw, 2.2rem);
-		letter-spacing: -0.035em;
-	}
-
-	.lesson-meta {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		gap: 6px;
-	}
-
-	.save-indicator {
-		font-size: 0.76rem;
-		font-weight: 700;
-		letter-spacing: 0.01em;
-		color: var(--muted);
-	}
-
-	.save-indicator.saved {
-		color: var(--good);
-	}
-
-	.save-indicator.error {
-		color: var(--bad);
-	}
-
-	.lesson-progress {
-		display: flex;
-		align-items: baseline;
-		gap: 8px;
-		white-space: nowrap;
-	}
-
-	.count-big {
-		font-size: 1.7rem;
-		font-weight: 900;
-		color: var(--text);
-	}
-
-	.count-big span {
-		color: var(--muted);
-		font-size: 1rem;
-	}
-
-	.game-notice {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 14px;
-		flex-wrap: wrap;
-		margin-bottom: 16px;
-		padding: 13px 16px;
-		border-color: rgba(112, 165, 235, 0.35);
-		background: var(--cyan-soft);
-	}
-
-	.notice-copy {
-		display: grid;
-		gap: 2px;
-	}
-
-	.notice-copy strong {
-		font-size: 0.92rem;
-	}
-
-	.notice-copy span {
-		color: var(--muted);
-		font-size: 0.83rem;
-	}
-
-	.notice-actions {
-		display: flex;
-		gap: 8px;
-		align-items: center;
-	}
-
-	.notice-room {
-		text-decoration: none;
-		font-size: 0.82rem;
-		padding: 8px 12px;
-	}
-
-	.lesson-layout {
-		display: grid;
-		grid-template-columns: 310px minmax(0, 1fr);
-		gap: 18px;
-		align-items: start;
-	}
-
-	.sidebar {
-		position: sticky;
-		top: 16px;
-		max-height: calc(100vh - 32px);
-		overflow-y: auto;
-		padding: 16px 12px;
-	}
-
-	.side-title {
-		margin: 0 8px 12px;
-		color: var(--muted);
-		font-size: 0.74rem;
-		font-weight: 800;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-	}
-
-	.unit {
-		margin-bottom: 16px;
-	}
-
-	.unit:last-child {
-		margin-bottom: 0;
-	}
-
-	.unit-name {
-		margin: 0 8px 7px;
-		color: var(--muted);
-		font-size: 0.82rem;
-		font-weight: 700;
-	}
-
-	.task-list {
-		display: grid;
-		gap: 5px;
-	}
-
-	.task-item {
-		display: flex;
-		align-items: center;
-		gap: 9px;
-		width: 100%;
-		padding: 8px 9px;
-		border: 1px solid transparent;
-		border-radius: 10px;
-		background: transparent;
-		text-align: left;
-		color: var(--muted);
-		font-size: 0.84rem;
-		line-height: 1.3;
-		transition:
-			background 0.14s ease,
-			border-color 0.14s ease,
-			color 0.14s ease;
-	}
-
-	.task-item:hover {
-		background: var(--accent-soft);
-		color: var(--text);
-	}
-
-	.task-item.active {
-		border-color: var(--accent-border);
-		background: var(--accent-soft);
-		color: var(--accent-text);
-	}
-
-	.task-item.done .task-label {
-		color: var(--muted);
-	}
-
-	.task-status {
-		display: grid;
-		place-items: center;
-		flex: none;
-		width: 22px;
-		height: 22px;
-		border-radius: 7px;
-		background: var(--accent-soft);
-		color: var(--text);
-		font-size: 0.72rem;
-		font-weight: 800;
-	}
-
-	.task-item.done .task-status {
-		background: var(--good-soft);
-		color: var(--good);
-	}
-
-	.task-label {
-		flex: 1;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
-	}
-
-	.task-area {
-		scroll-margin-top: 18px;
-	}
-
-	.task-card {
-		padding: clamp(18px, 3vw, 28px);
-	}
-
-	@media (max-width: 900px) {
-		.lesson-layout {
-			grid-template-columns: 1fr;
-		}
-
-		.sidebar {
-			position: static;
-			max-height: none;
-		}
-	}
-</style>

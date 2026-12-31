@@ -20,3 +20,4 @@ src-tauri/resources/runtime-*.zip
 /dist/
 
 references/room/
+assets/backups/

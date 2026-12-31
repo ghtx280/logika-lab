@@ -1,250 +1,130 @@
-<!-- unslop:start -->
-# unslop · Linear Precision
+# Logika Lab — стиль та правила фронтенду
 
-Obsidian dark craft with adjacent neutral surfaces, translucent luminance hairlines, compact type, and tabular operational precision.
+> Ця інструкція **замінює** попередню темну `unslop · Linear Precision`.
+> Канонічний зразок стилю — картка входу в `src/routes/login/+page.svelte` (скрін користувача):
+> світлий, дитячий, «пухкий», мультяшний клей-стиль.
 
-These rules are mandatory whenever you create, refactor, or review frontend code. Preserve product behavior and content while enforcing this visual system. Do not substitute a generic component-library theme for these tokens.
+## 1. Характер
 
-## 1. Design physics
+- **Світлий і теплий**: кремова сторінка, молочно-білі поверхні, помаранчевий акцент, коричневий «чорнильний» текст.
+- **Дитячий і дружній** (11–14 років): великі скруглення, товсті 2px контури, м'які об'ємні тіні, пружинні натискання.
+- **Пухкий / мультяшний**: кнопки мають нижню об'ємну тінь (`0 4px 0`), при натисканні «просідають»; картки — м'яка піднятість і внутрішній відблиск зверху.
+- **Усе UI — світле**: міні-ОС, вікна, десктоп, панель завдань, інвентар, магазин, задачі дня, профіль, модалки, панель рослинки. Темними лишаються тільки 3D-сцена/фон і код-редактор (за бажанням можна зробити світлий редактор).
+- Без «дорослого» темного дашборду, без неону/світіння, без гострих кутів і плоских сірих карток.
 
-1. **Hierarchy before decoration.** Establish meaning through composition, type, spacing, and contrast before color, shadows, or animation.
-2. **One grid.** Align every edge and baseline to the spacing contract. Arbitrary values require a documented semantic reason.
-3. **One accent.** Use the accent for action, focus, selection, or a deliberate data encoding—not ambient decoration.
-4. **Optical alignment.** Account for glyph overhang, icon bounds, border thickness, and shadow offset; mathematical sameness is not always visual alignment.
-5. **Accessible by construction.** Maintain WCAG AA contrast, visible keyboard focus, 44px touch targets where space allows, semantic HTML, and reduced-motion behavior.
-6. **Content-specific composition.** Never default to a centered hero, purple gradient, three emoji cards, and a final call-to-action. Derive layout from the information architecture.
+## 2. Токени кольорів (Tailwind v4 `@theme`)
 
-## 2. Color contract
-
-| Semantic token | Value |
+| Роль | Значення |
 | --- | --- |
-| background | `#08090a` |
-| surface | `#0f1011` |
-| surface-elevated | `#161719` |
-| text | `#f7f8f8` |
-| text-muted | `#9297a1` |
-| border | `rgba(255,255,255,0.09)` |
-| accent | `#5e6ad2` |
-| accent-text | `#ffffff` |
-| interactive | `#1c1e22` |
-| success | `#4cb782` |
-| warning | `#d7a642` |
-| danger | `#eb5757` |
-| info | `#70a5eb` |
-| focus | `#5e6ad2` |
+| page / bg | `#fff8ee` |
+| surface | `#fffdf8` |
+| surface-strong | `#ffffff` |
+| surface-tint | `#fff2df` |
+| ink (заголовки) | `#42332b` |
+| text | `#4a3a31` |
+| muted | `#8d6d5a` |
+| subtle / placeholder | `#b39c8a` |
+| border | `#ead6c2` |
+| border-strong | `#e2bd9c` |
+| accent | `#ffbd73` |
+| accent-hover | `#ffca87` |
+| accent-shadow | `#d6934d` / `#d99555` |
+| accent-text | `#523321` |
+| focus ring | `#e39a62` (soft `rgba(227,154,98,0.25)`) |
+| success | text `#3f7f5c`, bg `#cfeee3` |
+| warning | text `#8a5a1f`, bg `#ffe6c7` |
+| danger | text `#8f352b`, bg `#ffe6df`, border `#e58e7f` |
+| info / lavender | text `#4c4a7a`, bg `#e6def5` |
+| pastel tiles | `#ffe1b3`, `#cfeee3`, `#e6def5`, `#ffdcd0` |
 
-- Page color scheme: **dark**.
-- Never invent raw hex, RGB, HSL, or opacity values when a semantic token exists.
-- Use text-muted only for secondary copy that still meets contrast requirements.
-- Verify WCAG 2.1 contrast with real sRGB luminance after alpha compositing: normal text requires 4.5:1; large text (24px, or 18.66px at 700+) requires 3:1. Resolve every slop/low-contrast finding.
-- No purple/indigo gradient clichés, neon cyber-glows, rainbow accent palettes, or color-only status communication.
+Приклади з логіна: картка `#fff8ee`, рамка `#ead6c2`, інпут `#fffdf8`, фокус `#e39a62`, кнопка `#ffbf73` із тінню `0 4px 0 #d6934d`, помилка `#ffe6df`/`#8f352b`.
 
-## 3. Typography contract
+## 3. Типографіка
 
-Display stack: `Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`
-Body stack: `Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`
-Monospace stack: `Berkeley Mono, SFMono-Regular, Consolas, monospace`
-Display tracking: `-0.045em`; body tracking: `-0.011em`.
+- Дисплей/заголовки: `Baloo 2` / `Fredoka` (округлий, товстий), fallback `Nunito`, system-ui.
+- Основний текст: `Nunito`, system-ui, sans-serif. Мінімальний розмір 12px, звичайний 14–16px.
+- Моноширинний (код): `JetBrains Mono`, ui-monospace, Consolas.
+- Заголовки великі й дружні (24–40px), tracking трохи щільніший (-0.02em); текст не дрібнити.
+- Числа/метрики: `tabular-nums`.
+- Не використовувати тонкі ваги <600 для заголовків і кнопок; кнопки — 700–800.
 
-| Scale step | Size |
-| --- | --- |
-| xs | `0.75rem` |
-| sm | `0.875rem` |
-| base | `0.875rem` |
-| lg | `1.125rem` |
-| xl | `1.25rem` |
-| 2xl | `1.5rem` |
-| 3xl | `clamp(1.75rem, 2.4vw, 2.25rem)` |
-| 4xl | `clamp(2.25rem, 5vw, 2.75rem)` |
+## 4. Форми, відступи, тіні
 
-Available weights: regular 400, medium 500, semibold 600, bold 700.
-- Display headings require tight tracking, deliberate line-height, balanced wrapping, and a constrained measure.
-- Body copy stays between 60 and 70 characters per line; Tailwind max-w-prose is normally 65ch. Do not center long-form copy.
-- Use `font-variant-numeric: tabular-nums` for prices, metrics, counters, clocks, identifiers, and data columns.
-- Use at most three font weights in a component tree. Prefer size, spacing, and color over additional weights.
+- Базова сітка 4px. Відступи: 4, 8, 12, 16, 20, 24, 32, 40.
+- Радіуси: картки/модалки 24–28px, вікна/секції 20–24px, кнопки/поля 14px, дрібні чипи 10–12px, пігулки 9999px.
+- Товщина рамок: 2px для інтерактивних елементів і карток (м'який контур `border`), 1px лише для тонких розділювачів.
+- Тіні:
+  - кнопка-акцент: `0 4px 0 #d6934d` (hover: підняти на 1px, active: `translate-y-[2px]` + `0 2px 0`);
+  - картка: `0 24px 60px rgba(82,51,33,.14), inset 0 2px 0 rgba(255,255,255,.9)`;
+  - дрібний чип/іконка: `0 2px 0 rgba(168,120,84,.25)`.
+- Кнопки мінімум 40–44px заввишки, великі зони кліку.
+- Фокус: видимий `outline: 3px solid #e39a62` / `box-shadow: 0 0 0 4px rgba(227,154,98,.25)`; ніколи не прибирати focus.
+- Анімації: пружинні, 140–240ms, easing `cubic-bezier(.2,.9,.25,1.08)`; активні елементи «натискаються»; поважати `prefers-reduced-motion`.
 
-## 4. Geometry and spacing
+## 5. Компонентні рецепти
 
-- Base spacing grid: **4px**.
-- Allowed spacing stops: **0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64px**.
-- Content maximum: **1200px**; grid: **12 columns**; gap: **16px**; inline inset: **24px**.
-- Default border width: **1px**.
-- No same-element spacing or radius utility conflicts. Responsive changes must use explicit responsive variants.
-- Group related controls with smaller gaps and separate regions with larger gaps; do not distribute everything evenly by default.
-- Nested corner radii must account for the padding between outer and inner surfaces.
+- **Вікно ОС**: кремова рамка 2px, заголовок `surface-tint`/кремовий, скруглення 24px, кнопки керування — круглі пастel-кнопки (згорнути — лимонна, розгорнути — м'ятна, закрити — коралова), при наведенні темнішають.
+- **Панель завдань**: світла кремова «подушка» знизу, скруглена зверху/окремо, активне вікно — помаранчева пігулка/підсвітка.
+- **Десктоп**: кремово-персиковий градієнт + м'які округлі плями/хмарки (без темного космосу); іконки — квадратні пастel-плитки 56–64px зі скругленням 16–18px і м'якою тінню.
+- **Картки/секції**: `surface` + 2px рамка + радіус 20–24px; замість темних панелей — кремові підкладки.
+- **Кнопки**: основна — помаранчева `#ffbf73` з темно-коричневим текстом і нижньою тінню; другорядна — біла/кремова з 2px рамкою; небезпечна — коралова `#ffdcd0`/`#8f352b`.
+- **Поля вводу**: `#fffdf8`, 2px рамка `#ead6c2`, радіус 14px, висота 48px, фокус `#e39a62`.
+- **Код-редактор/консоль**: можна лишити теплу темну тему для контрасту коду, але в світлій рамці зі скругленнями 20px і кнопками в стилі системи.
+- **3D-кімната**: лишається м'яким клей-стилем; інтерфейс поверх неї (HUD, підказки, модалки) — світлі кремові пігулки/картки з коричневим текстом.
 
-| Radius token | Value |
-| --- | --- |
-| sm | `4px` |
-| md | `6px` |
-| lg | `8px` |
-| xl | `12px` |
-| full | `9999px` |
+## 3D-асети в `assets/models`
 
-## 5. Elevation and material
+- Усі 20 предметів каталогу — GLB у `assets/models/`; користувач редагує їх у Blender, тому НЕ запускати масовий експорт і НЕ перезаписувати чужі моделі.
+- Експорт із коду — лише точково: `npm run assets:export -- <itemId> --force`, і тільки для моделі, з якою зараз працюємо; інші файли не чіпати. Скрипт робить бекап цільового файлу в `assets/backups/models/`.
+- Меблі кімнат (кухня, ванна) — окремі GLB у `assets/room-models/` (пак Anker's Assets, CC0; джерело в `assets/source/`); не змішувати з `assets/models/`. Розкладка — `src/lib/game/packRoomLayouts.ts`.
+- Квартира: 4 кімнати в одному маршруті (кабінет ↔ вітальня ↔ кухня/ванна) через пройоми; двері ставляться з інвентаря в слоти `office-living`, `living-kitchen`, `living-bath` (стан у `gameState.doors`). Координати/спавни — `src/lib/game/apartment.ts`.
+- VNBP паки (Home/Gaming/Office/Xmas, 719 GLB) — `static/pack-assets/`, каталог `src/lib/game/packCatalog.ts`, API `/api/client/pack-assets/:id`, кеш у `src/lib/game/packAssets.ts`. Тестовий район і галерея — **лише dev-режим** (`import.meta.env.DEV`), у продакшені не створюються.
+- Моделі будинку для Blender — `assets/house-models/` (окремі GLB: стіни/підлога/стеля/вікна/плінтуси/лутки/світильник + `apartment_shell.glb`). Перегенерація — `npm run assets:house` (не перезаписувати правки користувача без `--force`).
 
-| Elevation token | Value |
-| --- | --- |
-| sm | `0 1px 2px rgba(0,0,0,0.24)` |
-| md | `0 0 0 1px rgba(255,255,255,0.04), 0 8px 24px rgba(0,0,0,0.28)` |
-| lg | `0 0 0 1px rgba(255,255,255,0.06), 0 16px 48px rgba(0,0,0,0.36)` |
+- Динамічні частини кубків: якорі `logo_anchor` і `plaque_anchor` у GLB; не перейменовувати. Шухляди тумбочки: `drawer_top`, `drawer_bottom`.
+- Бюджет полігонів: дрібні предмети — орієнтовно до ~1000–1500 трикутників, меблі/кубки — до ~2000–2500; перевіряти через `npm run assets:stats`. Нові моделі тримати в цих межах.
 
-- Anchor elevated surfaces with the border token. Never add raw `shadow-xl`/`shadow-2xl` without an intentional border and layered elevation decision.
-- Do not stack multiple elevated cards inside one another. Prefer whitespace and hairline separators for ordinary grouping.
+## 6. Технічні правила
 
-## 6. Motion contract
+- **Tailwind CSS v4** — основний спосіб стилізації. Токени — у `src/app.css` через `@theme`, без окремих дублюючих CSS-токенів.
+- Нові компоненти писати Tailwind-класами; старі `<style>`-блоки переносити поступово й видаляти.
+- Повторювані UI-патерни (кнопка, картка, поле, пігулка, модалка, заголовок вікна) виносити в `src/lib/ui/` і не дублювати в компонентах.
+- Використовувати `es-toolkit` для `clamp`, `debounce`, `throttle`, `groupBy`, `chunk` тощо замість саморобних утиліт.
+- Доступність: контраст AA, семантичні кнопки/діалоги, клавіатурна навігація, `aria-label`, reduced-motion.
+- Не використовувати теми/бібліотеки, що нав'язують темний вигляд; не повертати старі кольори `#08090a`, `#5e6ad2`.
 
-- Duration: `140ms`; easing: `cubic-bezier(0.25,0.46,0.45,0.94)`.
-- Spring: mass 0.8, stiffness 320, damping 28.
-- Animate only properties that communicate causality. Prefer transform and opacity; avoid layout thrashing.
-- Under `prefers-reduced-motion: reduce`, remove spatial and ambient motion and preserve immediate state feedback.
+Канонічний референс: `references/visual-style-light.md`.
 
-## 7. Preset-specific laws
 
-1. Build elevation from adjacent neutral surfaces and one-pixel luminance borders before adding shadow.
-2. Reserve indigo for primary actions, current selection, and keyboard focus—not decorative washes.
-3. Keep product UI compact at 13–16px while preserving 1.45–1.6 body line-height.
-4. Use tabular figures for metrics, timestamps, identifiers, issue counts, and financial values.
-5. Align labels, controls, and values to shared edges on the four-pixel grid.
-6. Prefer 6px and 8px radii; reserve full radii for compact status pills and avatars.
-7. Never introduce neon glows, glass blur, purple gradients, or ambient floating animation.
-8. Focus rings must remain visible against every dark surface and finish without layout shift.
-9. Use 32–40px control heights and explicit hover, active, disabled, and loading states.
-10. Direct manipulation feedback should complete within 140ms and disappear under reduced motion.
+## 7. Актуальна концепція гри (2026-12-30)
 
-## 8. CSS token source of truth
+- **Logika Lab — навчальний клієнт школи Logika у вигляді 3D-гри.** Учень входить тими самими логіном/паролем, що й на платформу; платформа всередині гри — комп'ютер на столі.
+- **Будинок/квартира учня — його простір.** На старті будинок практично порожній: голі стіни, без світла й декору; є лише стіл, комп'ютер, рослинка та дверні пройоми (без полотен). У міру навчання учень отримує меблі, декор та інтерактивні предмети й облаштовує будинок.
+- **Нагороди за навчання:** проходження уроків/модулів/курсів дає предмети інтер'єру. Інтерактивні предмети — рідкісні нагороди (наприклад, лампа вмикається/вимикається, глобус крутиться, дартс — повноцінна міні-гра; у майбутньому більярд, міні-гольф, баскетбольне кільце). Точні правила видачі (за 3 уроки, 100% тощо) ще уточнюються.
+- **Рослинка — стрік щоденної практики:** пропустив день — жовта, далі коричнева; на 4-й день о 00:00 зникає, на її місці виростає нова рослинка з нуля. Полив — після щоденних завдань.
+- **Розширення будинку:** початок — мінімальна кімната, згодом можуть додаватися нові кімнати, другий поверх, підвал (рішення про кількість кімнат на старті ще відкрите).
+- **Стиль:** світлий, м'який, округлий «клей» UI (як зараз); жодних мультяшних персонажів; 3D — стилізований low-poly, теплий, затишний, без фотореалізму.
 
-Use these variables directly or map them once into Tailwind, CSS Modules, styled-components, or the host design system. Do not create a second competing token scale. For Tailwind v4 @theme plus :root and .dark variables, run `npx -y unslop-mcp export-tokens --preset linear-precision --out tokens.css`.
+## 8. Правила 3D/освітлення (фіксуємо)
 
-```css
-:root {
-  color-scheme: dark;
-  --unslop-color-background: #08090a;
-  --unslop-color-surface: #0f1011;
-  --unslop-color-surface-elevated: #161719;
-  --unslop-color-text: #f7f8f8;
-  --unslop-color-text-muted: #9297a1;
-  --unslop-color-border: rgba(255,255,255,0.09);
-  --unslop-color-accent: #5e6ad2;
-  --unslop-color-accent-text: #ffffff;
-  --unslop-color-interactive: #1c1e22;
-  --unslop-color-success: #4cb782;
-  --unslop-color-warning: #d7a642;
-  --unslop-color-danger: #eb5757;
-  --unslop-color-info: #70a5eb;
-  --unslop-color-focus: #5e6ad2;
-  --unslop-font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif;
-  --unslop-font-display: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif;
-  --unslop-font-body: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif;
-  --unslop-font-mono: Berkeley Mono, SFMono-Regular, Consolas, monospace;
-  --unslop-text-xs: 0.75rem;
-  --unslop-text-sm: 0.875rem;
-  --unslop-text-base: 0.875rem;
-  --unslop-text-lg: 1.125rem;
-  --unslop-text-xl: 1.25rem;
-  --unslop-text-2xl: 1.5rem;
-  --unslop-text-3xl: clamp(1.75rem, 2.4vw, 2.25rem);
-  --unslop-text-4xl: clamp(2.25rem, 5vw, 2.75rem);
-  --unslop-tracking-display: -0.045em;
-  --unslop-tracking-body: -0.011em;
-  --unslop-radius-sm: 4px;
-  --unslop-radius-md: 6px;
-  --unslop-radius-lg: 8px;
-  --unslop-radius-xl: 12px;
-  --unslop-radius-full: 9999px;
-  --unslop-shadow-sm: 0 1px 2px rgba(0,0,0,0.24);
-  --unslop-shadow-md: 0 0 0 1px rgba(255,255,255,0.04), 0 8px 24px rgba(0,0,0,0.28);
-  --unslop-shadow-lg: 0 0 0 1px rgba(255,255,255,0.06), 0 16px 48px rgba(0,0,0,0.36);
-  --unslop-space-0: 0px;
-  --unslop-space-4: 4px;
-  --unslop-space-8: 8px;
-  --unslop-space-12: 12px;
-  --unslop-space-16: 16px;
-  --unslop-space-20: 20px;
-  --unslop-space-24: 24px;
-  --unslop-space-32: 32px;
-  --unslop-space-40: 40px;
-  --unslop-space-48: 48px;
-  --unslop-space-64: 64px;
-  --unslop-duration: 140ms;
-  --unslop-easing: cubic-bezier(0.25,0.46,0.45,0.94);
-  --unslop-content-max: 1200px;
-  --unslop-border-width: 1px;
-  --unslop-grid-gap: 16px;
-  --unslop-content-inset: 24px;
-}
-```
+- **Немає статичних меблів/світильників.** Будь-який предмет інтер'єру (стіл, стілець, шафа, торшер, настільна лампа, люстра) можна перемістити/обернути/прибрати. Не прив'язувати світло чи логіку до фіксованих координат кімнати.
+- **Світло лампи — локальне до предмета:** позиція/напрямок джерела задаються відносно моделі (anchor), рухаються й обертаються разом із нею; прибирається разом з предметом. Під час перетягування привида світло/тіні не рахуються — оновлення лише після підтвердження розстановки.
+- **Геометрія будинку (продакшн):** стіни кімнати — один суцільний екструдований/площинний меш із отворами (без купи окремих блоків), підлога/стеля — площини; зовнішні стіни не потрібні, бо NoClip — лише dev. Квади в Blender автоматично тріангулюються при експорті glTF.
+- **Світло:** стилізоване, не фотореалістичне; без рейтрейсингу/важких бібліотек/SSAO/PMREM/`scene.environment`. Base: HemisphereLight (без Ambient) + **одне спільне** DirectionalLight-сонце для всіх кімнат з однією shadow map (ортографічні межі на квартиру, `autoUpdate = false`, оновлення лише при змінах). 4 пресети: Ранок / День / Вечір / Ніч, плавний перехід; вночі сонце вимкнене, темне небо, локальні лампи — основне світло.
+- **AO:** статичне затінення кутів/стиків — запечене в модель/текстуру (`aoMap`/vertex colors; у Three.js `aoMap` впливає на непряме світло); для рухомих меблів — дешеві контактні градієнтні плями на сусідніх поверхнях (підлога + 1–2 стіни), що перераховуються лише при перестановці.
+- **Лампи:** усі лампи мають світити; кількість ламп не штучно обмежується (багато ламп = ризик користувача). Стельові — широкий SpotLight; настільні/підлогові — PointLight на всі боки з castShadow 256 (власні меші лампи без тіней), щоб не просвічувати крізь стіни. Не використовувати старі фіксовані напрямки «у бік кухні»; деталі в `references/lighting.md`.
+- **Видимість:** Three.js робить автоматичний frustum culling для кожного Mesh. Не ховати цілі кімнати через двері; за потреби — окремі об'єкти. Тестовий район/NoClip/HUD/інспектор — тільки під `import.meta.env.DEV`, у продакшені не запускаються й не створюють 719+ об'єктів.
+- **Модель будинку:** користувач робить нову модель у Blender (`assets/house-models/`); не перезаписувати її правки; запечений AO/текстури — бажано в моделі.
 
-## Deterministic Before → After Transformations
+## 9. Освітлення, контур і тест-режим (актуально 2026-12-30)
 
-Use the project's semantic primitives and preserve real copy, data, links, handlers, DOM reading order, and accessible names. The examples use semantic tokens exported for the selected preset in the token foundation step; import that file first, or map these names to the equivalent existing semantic tokens. They are templates to adapt, not blind replacements or a reason to invent new content.
+Повна робоча карта з параметрами, пресетами та інструкцією відновлення: **`references/lighting.md`**.
 
-### 1. Gradient hero and decorative glow → type, semantic surfaces, and hairline
-
-Before:
-
-```tsx
-<section className="relative bg-gradient-to-r from-purple-500 to-indigo-500 text-center">
-  <div aria-hidden="true" className="absolute blur-3xl opacity-30" />
-  <h1 className="text-6xl">{title}</h1>
-  <p>{description}</p>
-</section>
-```
-
-After:
-
-```tsx
-<section className="border border-[var(--border-subtle)] bg-[var(--surface-1)] px-6 py-12 text-[var(--text-primary)]">
-  <h1 className="max-w-[20ch] text-4xl font-semibold leading-tight tracking-[var(--tracking-display)] md:text-5xl">{title}</h1>
-  <p className="mt-4 max-w-prose leading-relaxed text-[var(--text-primary)]">{description}</p>
-</section>
-```
-
-Remove the decorative blob element, not merely its blur; preserve any meaningful content or interaction separately. Remove gradient text utilities such as `bg-clip-text text-transparent` from the heading so text remains visible. The `border` utility is a 1px hairline using the chosen theme's luminance border token. Do not assume the token contrast is compliant until measured.
-
-### 2. Three equal centered cards → content-led composition
-
-Before:
-
-```tsx
-<div className="grid grid-cols-1 gap-6 text-center md:grid-cols-3">
-  <article><IconA /><h2>{firstTitle}</h2><p>{firstDetail}</p></article>
-  <article><IconB /><h2>{secondTitle}</h2><p>{secondDetail}</p></article>
-  <article><IconC /><h2>{thirdTitle}</h2><p>{thirdDetail}</p></article>
-</div>
-```
-
-After, for unequal feature importance:
-
-```tsx
-<div className="grid grid-cols-1 gap-6 md:grid-cols-12">
-  <article className="border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 text-left md:col-span-7"><IconA /><h2>{firstTitle}</h2><p className="max-w-prose">{firstDetail}</p></article>
-  <article className="border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 text-left md:col-span-5"><IconB /><h2>{secondTitle}</h2><p className="max-w-prose">{secondDetail}</p></article>
-  <article className="border-t border-[var(--border-subtle)] pt-6 text-left md:col-span-12"><IconC /><h2>{thirdTitle}</h2><p className="max-w-prose">{thirdDetail}</p></article>
-</div>
-```
-
-Retain all three items and their source order on mobile and desktop. Choose a semantic `<table>` with caption and column/row headers for comparable values, or a responsive split screen for explanatory copy alongside a real product preview. Use the bento layout only when the content supports unequal emphasis; do not fabricate a product preview or comparison data.
-
-### 3. Body measure and changing numbers → readable and stable
-
-Before: `<p className="w-full">{body}</p>` and `<span>{price}</span>`.
-
-After: `<p className="max-w-prose leading-relaxed">{body}</p>` and `<span className="tabular-nums">{price}</span>`. Apply `tabular-nums` to every metric, price, counter, and comparable numeric column; right-align columns where comparison benefits. Tailwind's default `max-w-prose` is 65ch: ensure the project's configured value is 60ch–70ch, or use `max-w-[65ch]` when it has been overridden.
-
-### 4. Light and dark contrast → measured token pairs
-
-For **each** theme, check every foreground/background pair (including muted text, links, focus indicators and alpha-composited surfaces) against the actual rendered background. WCAG AA requires at least **4.5:1** for normal text and **3:1** for large text; AAA requires **7:1** for normal text and **4.5:1** for large text. Large text is at least 24px regular or 18.66px bold. Essential non-text UI and focus indicators need at least **3:1** against adjacent colors. Adjust the semantic token values for each theme until the applicable target is met; never assert that a preset or class alone guarantees AA/AAA. Recheck keyboard focus, content order, responsive stacking, and both themes after transformation.
-
-## 9. Principal design engineering loop
-
-1. Baseline the Design Craft Score with `npx -y unslop-mcp audit . --json`; review all seven SLOP-COLOR, SLOP-TYPE, SLOP-LAYOUT, SLOP-SURFACE, SLOP-COPY, SLOP-UX, and SLOP-TOKEN pillars.
-2. Inspect existing components and reuse their semantic primitives before creating new ones. Keep this archetype as the only token source of truth.
-3. Generate `npx -y unslop-mcp refactor-plan . --report UNSLOP-REPORT.md` and apply its exact before/after translations in P0, P1, P2 order.
-4. Write the information hierarchy and responsive grid first; implement typography and spacing before visual effects. Replace generic three-card clones with content-led compositions.
-5. Implement all interaction states: default, hover, focus-visible, active, disabled, loading, empty, error, and success where applicable. Use explicit transitions and reduced-motion behavior.
-6. Run `npx -y unslop-mcp audit . --fail-under 95` and resolve every reported location without suppressing rules.
-7. Manually verify narrow and wide viewports, keyboard navigation, both themes, contrast, reduced motion, numeric alignment, and content overflow before claiming 95–100/100 (A+).
-
-A passing audit is necessary but not sufficient: never claim visual excellence without checking the rendered result.
-<!-- unslop:end -->
+Коротко:
+- **Одне спільне сонце** — `DirectionalLight` у `Room3D.svelte` (центр квартири, ортографічні межі ±12.5, одна shadow map 2048, autoUpdate=false). Світить крізь отвори вікон; окремих SpotLight на кожне вікно більше НЕМА. Вночі вимкнене.
+- **Заповнення** — `HemisphereLight`; `scene.environment = null` (без PMREM). Уночі fill 0.4 для читабельності.
+- **Пресети**: Ранок (−90°/26° — сонце в кабінеті), День (180°/52° — сонце на кухні), Вечір (0°/16° — сонце у вітальні + лампи), Ніч (сонце OFF, лампи). Перехід ~1.1 с: сонце плавно рухається найкоротшою дугою, тіні сонця оновлюються ~кожні 70 мс, тіні ламп на час переходу призупинені й повертаються в кінці.
+- **Лампи**: кухонна стельова — потужний широкий SpotLight (9 уночі, 6.5 ввечері, angle 1.45, penumbra 0.95, decay 1.0); настільна/підлогова/поставлена — PointLight на всі боки (castShadow 256, власні меші не затіняють), слабкі (0.55/0.85), щоб не заливали кімнату. Тіні оновлюються лише при змінах сцени.
+- **Контур**: `outline.ts` — hull-меші, колір = затемнений (×0.14 лінійно) базовий колір матеріалу/семпл текстури за UV; темний контур; є на меблях, вікнах кабінету й надворі (дерева, кущі, пагорби, будиночки). Не додається до тестового району.
+- **Тест-режим**: кнопка «Тест» — switch; `T` — тест-режим, `P` — панель, `H` — вікно довідки шорткатів (окрема кнопка «? Шорткати» в хедері), `1..4` — час (`0` — день), `M` — режим переміщення будь-яких обʼєктів (ЛКМ взяти/поставити, R/колесо обернути, Esc/ПКМ скасувати), `B/C/O/G/L` — інспектор/тіні/лампи, `N` — NoClip. HUD-метрики кольорові (зелений/жовтий/червоний). Графіка: `antialias`, `vsync`, `fpsLimit`, `pixelCap` у `GraphicsPanel`; за замовчуванням VSync OFF і ліміт 0 (знято обмеження 60 FPS; деталі в `references/lighting.md` §10). У продакшені тестові інструменти/784 асети не створюються.
+- **Присідання Ctrl** відновлено (ControlLeft/Right не відсікаються ctrlKey-перевіркою).
